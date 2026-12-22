@@ -50,7 +50,7 @@ your computer - for example **Claude Code**, **OpenAI Codex CLI**, **Gemini CLI*
 (A plain chat window cannot run the pipeline; use the assistant's coding/agent mode.)
 
 ```bash
-git clone https://github.com/<owner>/job-agent
+git clone https://github.com/Saratatkgp/job-agent
 cd job-agent
 # Windows:
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
