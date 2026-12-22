@@ -140,3 +140,16 @@ def test_ai_score_revives_quick_skip(paths):
     run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
     t = Tracker(paths.tracker)
     assert t.job_index()[gamma["key"]]["status"] == "shortlisted"
+
+
+def test_apify_mapping_and_plan(paths):
+    from jobagent.sources.apify import plan_searches, to_job
+    j = to_job({"title": "AI Architect", "companyName": "Acme", "jdURL": "/job-listings-ai-1",
+                "location": "Hyderabad"}, "naukri")
+    assert j.url == "https://www.naukri.com/job-listings-ai-1" and j.source == "apify-naukri"
+    assert to_job({"title": "x"}, "linkedin") is None
+    prof = load_profile("sample", paths.profile_file)
+    prof.data.setdefault("agent", {})["apify"] = {"naukri_locations": ["Pune"], "linkedin_locations": ["India"],
+                                                 "indeed": [{"country": "in", "location": "Pune"}], "max_titles": 2}
+    plan = plan_searches(prof)
+    assert len(plan) == 6 and {s for s, _ in plan} == {"naukri", "linkedin", "indeed"}

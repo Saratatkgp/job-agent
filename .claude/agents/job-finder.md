@@ -13,9 +13,9 @@ Work only inside the `job-agent/` folder.
 
 ## Part 1 - find new jobs (aim for 20-40 fresh, relevant postings)
 Sources, in this order:
-1. **Apify** (MCP tools named `mcp__...__*apify*` / actors): search Naukri, LinkedIn jobs and Indeed for each
-   target title x location from the profile, last 3 days only. Keep the run small to save free credit
-   (max ~25 results per search). If Apify is not connected, say so and skip.
+1. **Apify** (Naukri, LinkedIn, Indeed) is run by the pipeline itself (`python -m jobagent run <name>`)
+   using `APIFY_TOKEN` from `.env` and the searches in `profile.yaml -> agent.apify`. You do not need to
+   run it; only check the run message. If the token is missing, tell the person how to add it.
 2. **Gmail** (if the Gmail connector is available): job-alert emails from LinkedIn, Naukri, Indeed in the
    last 2 days - take title, company, location, link.
 3. **Web search**: the same titles on company career pages (`site:boards.greenhouse.io`,

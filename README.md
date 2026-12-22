@@ -93,7 +93,8 @@ Edit the **status** column in Excel yourself (applied / interview / rejected / o
 
 ## Optional connections
 
-- **Apify** (free tier ~ $5/month credit) - Naukri, LinkedIn and Indeed job search. Connect the Apify MCP server to your assistant.
+- **Apify** (free tier ~ $5/month credit) - Naukri, LinkedIn and Indeed job search. Copy `.env.example` to `.env`,
+  paste your Apify token, and set the searches in `profile.yaml -> agent.apify`. About 18 small searches a day costs ~$2.5/month.
 - **Gmail** - reads job-alert emails and application replies. Connect your assistant's Gmail connector.
 - **Phone** - any assistant with a mobile app or scheduled tasks can read the daily message
   (Claude Duet, ChatGPT tasks, etc.). Or email the daily message to yourself.

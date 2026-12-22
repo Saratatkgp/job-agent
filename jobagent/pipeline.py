@@ -24,7 +24,7 @@ from .nurture import advance, due_today, next_step
 from .paths import Paths
 from .profile import Profile, load_profile
 from .scoring import is_blocked, quick_score
-from .sources import careerops
+from .sources import apify, careerops
 from .sources.inbox import read_inbox
 from .tracker import Tracker
 
@@ -53,6 +53,10 @@ def helper1_find(paths: Paths, profile: Profile, tracker: Tracker, res: RunResul
         ran, msg = careerops.run_scan(paths)
         res.messages.append(msg)
     jobs += careerops.new_jobs_from_history(paths)
+    if scan:
+        found, msg = apify.search(paths, profile)
+        jobs += found
+        res.messages.append(msg)
     jobs += [Job.from_dict(d) for d in read_inbox(paths, "jobs") if d.get("url") and d.get("title")]
     res.found = len(jobs)
 

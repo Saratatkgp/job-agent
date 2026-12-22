@@ -66,3 +66,10 @@ agent:
   people_per_day: 5
   digest_channel: "file"  # file / email / telegram
   run_time: "08:00"
+  apify:                  # Naukri / LinkedIn / Indeed search (needs APIFY_TOKEN in .env)
+    enabled: true
+    per_search: 10        # jobs per search; ~$0.0004 each on Apify's free tier
+    max_titles: 3         # searches use the first N job titles
+    naukri_locations: []  # e.g. ["Hyderabad", "Bengaluru"]  (India only)
+    linkedin_locations: []  # e.g. ["India", "United Kingdom", "European Union"]
+    indeed: []            # e.g. [{country: "in", location: "Hyderabad"}, {country: "uk", location: "London"}]
