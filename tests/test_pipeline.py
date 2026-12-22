@@ -153,3 +153,23 @@ def test_apify_mapping_and_plan(paths):
                                                  "indeed": [{"country": "in", "location": "Pune"}], "max_titles": 2}
     plan = plan_searches(prof)
     assert len(plan) == 6 and {s for s, _ in plan} == {"naukri", "linkedin", "indeed"}
+
+
+def test_auto_submit_gate_and_follow_up(paths):
+    import json as _json
+    from datetime import timedelta
+    from jobagent.pipeline import auto_submit_allowed
+    from jobagent.digest import daily_message
+    write_inbox(paths, "jobs", sample_jobs(), "batch1")
+    run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
+    prof = load_profile("sample", paths.profile_file)
+    prof.data["agent"]["auto_submit"] = True
+    assert not auto_submit_allowed(paths, prof, TODAY)                      # day 1: check-first
+    assert auto_submit_allowed(paths, prof, TODAY + timedelta(days=14))      # after 2 weeks
+    prof.data["agent"]["auto_submit"] = False
+    assert not auto_submit_allowed(paths, prof, TODAY + timedelta(days=30))  # off stays off
+    t = Tracker(paths.tracker)
+    acme = next(r for r in t.rows["Jobs"] if r["company"] == "Acme AI")
+    acme["status"], acme["status_date"] = "applied", (TODAY - timedelta(days=9)).isoformat()
+    msg = daily_message(t, "sample", "Asha Rao", False, TODAY)
+    assert "Follow up (1)" in msg and "Acme AI" in msg

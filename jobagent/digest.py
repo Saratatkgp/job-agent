@@ -50,6 +50,21 @@ def daily_message(tracker: Tracker, profile_name: str, full_name: str,
     else:
         out.append("- none today")
     out.append("")
+    follow = []
+    for r in jobs:
+        if r.get("status") == "applied" and r.get("status_date"):
+            try:
+                days = (today - date.fromisoformat(str(r["status_date"])[:10])).days
+            except ValueError:
+                continue
+            if days >= 7 and "followed up" not in str(r.get("notes", "")).lower():
+                follow.append((days, r))
+    if follow:
+        out.append(f"## Follow up ({len(follow)}) - applied 7+ days ago, no reply yet")
+        for days, r in sorted(follow, key=lambda x: -x[0]):
+            out.append(f"- **{r['title']}** - {r['company']} ({days} days) | {r['url']}")
+        out.append("  Tell the agent \"followed up <company>\" after you send a short note.")
+        out.append("")
     out.append(f"## This month so far: {len(month_rows)} found, {applied} applied, {interviews} interviews")
     return "\n".join(out) + "\n"
 

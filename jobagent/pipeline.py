@@ -139,6 +139,31 @@ def helper3_people(paths: Paths, profile: Profile, tracker: Tracker, res: RunRes
             res.people_added += 1
 
 
+# ---------------- auto-submit safety gate ----------------
+CHECK_FIRST_DAYS = 14
+
+
+def auto_submit_allowed(paths: Paths, profile: Profile, today: date | None = None) -> bool:
+    """Auto-submit only when the person turned it on AND the agent has run in
+    check-first mode for at least 14 days (so they have reviewed its work)."""
+    if not profile.auto_submit:
+        return False
+    state_file = paths.data / "state.json"
+    state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
+    first = state.get("first_run")
+    if not first:
+        return False
+    return ((today or date.today()) - date.fromisoformat(first)).days >= CHECK_FIRST_DAYS
+
+
+def remember_first_run(paths: Paths, today: date) -> None:
+    state_file = paths.data / "state.json"
+    state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
+    if not state.get("first_run"):
+        state["first_run"] = today.isoformat()
+        state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
+
+
 # ---------------- work lists for the Claude agents ----------------
 def write_work_lists(paths: Paths, profile: Profile, tracker: Tracker, fetch: bool = True) -> None:
     work = paths.data / "work"
@@ -148,6 +173,9 @@ def write_work_lists(paths: Paths, profile: Profile, tracker: Tracker, fetch: bo
                 and str(r.get("score_reason", "")).startswith("quick")]
     to_apply = [dict(r) for r in jobs if r.get("status") == "shortlisted"]
     people = due_today(tracker.rows["People"])
+    from .render import app_dir
+    for r in to_apply:
+        r["app_folder"] = str(app_dir(paths, r["company"], r["title"])) if fetch else ""
     if fetch:
         from .postings import save_postings
         files = save_postings(to_score + to_apply, work / "postings")
@@ -155,7 +183,7 @@ def write_work_lists(paths: Paths, profile: Profile, tracker: Tracker, fetch: bo
             r["posting_file"] = files.get(r["key"]) or ""
     lists = {
         "to_score.json": to_score,
-        "to_apply.json": {"auto_submit": profile.auto_submit,
+        "to_apply.json": {"auto_submit": auto_submit_allowed(paths, profile),
                           "basket_a": [r for r in to_apply if r.get("basket") == "A"],
                           "basket_b": [r for r in to_apply if r.get("basket") != "A"]},
         "people_today.json": people,
@@ -179,6 +207,10 @@ def run(profile_name: str, scan: bool = True, paths: Paths | None = None,
     helper3_people(paths, profile, tracker, res)
 
     today = today or date.today()
+    # statuses typed into Excel by the person get today's date the first time we see them
+    for r in tracker.rows["Jobs"]:
+        if r.get("status") in ("applied", "interview", "rejected", "offer", "hired") and not r.get("status_date"):
+            r["status_date"] = today.isoformat()
     applied_total = sum(1 for r in tracker.rows["Jobs"]
                         if r.get("status") in ("applied", "interview", "rejected", "offer", "hired"))
     tracker.add_log({"date": today.isoformat(), "jobs_found": res.found, "new_jobs": res.new,
@@ -187,6 +219,7 @@ def run(profile_name: str, scan: bool = True, paths: Paths | None = None,
                      "people_added": res.people_added, "notes": " | ".join(res.messages)})
     tracker.rebuild_monthly()
     tracker.save()
+    remember_first_run(paths, today)
     write_work_lists(paths, profile, tracker, fetch)
 
     msg = daily_message(tracker, profile_name, profile.full_name, profile.auto_submit, today)

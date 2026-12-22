@@ -99,6 +99,26 @@ Edit the **status** column in Excel yourself (applied / interview / rejected / o
 - **Phone** - any assistant with a mobile app or scheduled tasks can read the daily message
   (Claude Duet, ChatGPT tasks, etc.). Or email the daily message to yourself.
 
+## Run it every morning by itself
+
+`scripts/daily.ps1` (Windows) runs the whole daily job: the Python pipeline, then your AI assistant for the
+helpers (Claude Code by default: `claude -p "/job-agent run <name>"`; change the line for another assistant).
+Schedule it once:
+
+```powershell
+schtasks /Create /TN "JobAgent" /SC DAILY /ST 08:00 /TR "powershell -ExecutionPolicy Bypass -File \"C:\path\to\job-agent\scripts\daily.ps1\" -Name <name>"
+```
+
+The result is the daily message in `reports/<name>/daily/` and the updated Excel file. To get it on your phone,
+let your assistant email it to you (Claude Duet, ChatGPT tasks or Gemini can then show it in your morning brief).
+
+## About LinkedIn's own API
+
+LinkedIn's free developer access only covers sign-in, posting to your own profile and basic profile info.
+Job search and people search are limited to approved partners, so this agent does not use it. Free ways to get
+LinkedIn jobs: LinkedIn job-alert emails (read via `/job-agent sync-email`) and company career pages (career-ops).
+Apify is the optional paid-per-use route.
+
 ## Rules the agent always follows
 
 1. **Never makes anything up.** Every CV line and form answer comes from your profile and CV.

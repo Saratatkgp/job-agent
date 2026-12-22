@@ -6,6 +6,7 @@
   python -m jobagent run NAME [--no-scan]    the daily run (Boss + 3 helpers)
   python -m jobagent report NAME [--month YYYY-MM]   monthly report
   python -m jobagent learn NAME "text"       teach the agent something
+  python -m jobagent pdf NAME FOLDER         make PDFs from cv.md / cover-letter.md in an application folder
 """
 
 from __future__ import annotations
@@ -80,6 +81,14 @@ def cmd_connect(name: str, force: bool) -> int:
     return 0
 
 
+def cmd_pdf(name: str, folder: str) -> int:
+    from pathlib import Path as _P
+    from .render import render
+    for m in render(Paths(name).ensure(), _P(folder).resolve()):
+        print(m)
+    return 0
+
+
 def cmd_learn(name: str, text: str) -> int:
     p = Paths(name).ensure()
     with p.learnings.open("a", encoding="utf-8") as f:
@@ -98,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("connect"); s.add_argument("name"); s.add_argument("--force", action="store_true")
     s = sub.add_parser("run"); s.add_argument("name"); s.add_argument("--no-scan", action="store_true")
     s = sub.add_parser("report"); s.add_argument("name"); s.add_argument("--month")
+    s = sub.add_parser("pdf"); s.add_argument("name"); s.add_argument("folder")
     s = sub.add_parser("learn"); s.add_argument("name"); s.add_argument("text")
     a = ap.parse_args(argv)
     if a.cmd == "new-profile":
@@ -110,4 +120,6 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_run(a.name, scan=not a.no_scan)
     if a.cmd == "report":
         return cmd_report(a.name, a.month)
+    if a.cmd == "pdf":
+        return cmd_pdf(a.name, a.folder)
     return cmd_learn(a.name, a.text)

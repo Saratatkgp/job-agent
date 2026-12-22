@@ -1,10 +1,11 @@
 """The Excel tracker: data/<person>/job-tracker.xlsx
 
 Sheets:
+  Dashboard        weekly numbers + chart (rebuilt every run, read-only)
   Jobs             every job found, its score, basket and status
   Companies        good companies with funding / revenue notes
   People           HR and hiring managers, warm-up stage and next action
-  Daily log        one row per run
+  Daily log        one row per run (hidden; right-click a tab > Unhide to see it)
   Monthly summary  applied / interviews / offers per month
 
 You can edit the Status and Notes columns by hand in Excel; the agent keeps
@@ -12,6 +13,8 @@ your edits (it only moves a status forward, never back).
 """
 
 from __future__ import annotations
+
+from datetime import date
 
 from dataclasses import asdict
 from pathlib import Path
@@ -22,12 +25,13 @@ from openpyxl.utils import get_column_letter
 
 from .models import Company, Job, Person
 
-JOB_COLS = ["key", "found_on", "title", "company", "location", "source", "ats", "basket",
-            "score", "score_reason", "status", "url", "salary", "posted", "notes"]
-COMPANY_COLS = ["key", "found_on", "name", "kind", "country", "funding", "revenue", "size",
+# Simple first: the columns you read are on the left; technical ones are hidden on the right.
+JOB_COLS = ["company", "title", "location", "score", "status", "status_date", "url", "score_reason",
+            "basket", "salary", "notes", "found_on", "posted", "source", "ats", "key"]
+COMPANY_COLS = ["name", "key", "found_on", "kind", "country", "funding", "revenue", "size",
                 "why_fit", "website", "hiring_page"]
-PEOPLE_COLS = ["key", "found_on", "name", "role", "company", "country", "linkedin", "email",
-               "why", "stage", "next_action", "next_action_date", "draft"]
+PEOPLE_COLS = ["name", "role", "company", "next_action", "next_action_date", "linkedin", "draft",
+               "why", "stage", "country", "email", "found_on", "key"]
 LOG_COLS = ["date", "jobs_found", "new_jobs", "basket_a", "basket_b", "shortlisted",
             "applied_total", "people_added", "notes"]
 MONTH_COLS = ["month", "jobs_found", "applied", "interviews", "offers", "rejected", "people_contacted"]
@@ -45,6 +49,8 @@ STATUS_ORDER = ["new", "skipped", "shortlisted", "prepared", "applied",
                 "interview", "rejected", "offer", "hired"]
 DONE_STATUSES = {"rejected", "offer", "hired"}
 
+HIDDEN_COLS = {"key", "source", "ats", "posted"}
+HIDDEN_SHEETS = {"Daily log"}
 HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 HEADER_FONT = Font(bold=True, color="FFFFFF")
 WIDTHS = {"title": 34, "company": 22, "url": 40, "score_reason": 40, "why": 40, "why_fit": 40,
@@ -100,10 +106,100 @@ class Tracker:
                     for cell in ws.iter_cols(min_col=i, max_col=i, min_row=2):
                         for c in cell:
                             c.alignment = Alignment(wrap_text=True, vertical="top")
+            for i, col in enumerate(cols, start=1):
+                if col in HIDDEN_COLS:
+                    ws.column_dimensions[get_column_letter(i)].hidden = True
             ws.freeze_panes = "A2"
             if ws.max_row > 1:
                 ws.auto_filter.ref = ws.dimensions
+            if name in HIDDEN_SHEETS:
+                ws.sheet_state = "hidden"
+        self._dashboard(wb)
         wb.save(self.path)
+
+    # ---------- weekly dashboard ----------
+    def weekly(self, weeks: int = 12) -> list[dict]:
+        """One row per ISO week: found, shortlisted, applied, interviews, offers, rejected."""
+        def wk(d) -> str:
+            try:
+                y, w, _ = date.fromisoformat(str(d)[:10]).isocalendar()
+                return f"{y}-W{w:02d}"
+            except ValueError:
+                return ""
+        rows: dict[str, dict] = {}
+
+        def b(k):
+            return rows.setdefault(k, {"week": k, "found": 0, "good_matches": 0, "applied": 0,
+                                       "interviews": 0, "offers": 0, "rejected": 0})
+        for r in self.rows["Jobs"]:
+            k = wk(r.get("found_on"))
+            if k:
+                b(k)["found"] += 1
+                if r.get("score") not in ("", None) and float(r["score"]) >= 4.0:
+                    b(k)["good_matches"] += 1
+            s = str(r.get("status", "")).lower()
+            k2 = wk(r.get("status_date")) or k
+            if k2 and status_rank(s) >= status_rank("applied"):
+                b(k2)["applied"] += 1
+                if s in ("interview", "offer", "hired"):
+                    b(k2)["interviews"] += 1
+                if s in ("offer", "hired"):
+                    b(k2)["offers"] += 1
+                if s == "rejected":
+                    b(k2)["rejected"] += 1
+        return [rows[k] for k in sorted(rows)][-weeks:]
+
+    def _dashboard(self, wb) -> None:
+        from openpyxl.chart import BarChart, Reference
+        ws = wb.create_sheet("Dashboard", 0)
+        wb.active = 0
+        big = Font(bold=True, size=16, color="1F3864")
+        ws["A1"], ws["A1"].font = "Job search dashboard", big
+        jobs = self.rows["Jobs"]
+        applied = sum(1 for r in jobs if status_rank(r.get("status")) >= status_rank("applied"))
+        inter = sum(1 for r in jobs if r.get("status") in ("interview", "offer", "hired"))
+        totals = [("Jobs found", len(jobs)),
+                  ("Good matches (4.0+)", sum(1 for r in jobs if r.get("score") not in ("", None)
+                                              and float(r["score"]) >= 4.0)),
+                  ("Ready to apply", sum(1 for r in jobs if r.get("status") in ("shortlisted", "prepared"))),
+                  ("Applied", applied), ("Interviews", inter),
+                  ("Offers", sum(1 for r in jobs if r.get("status") in ("offer", "hired"))),
+                  ("HR people in warm-up", len(self.rows["People"]))]
+        ws["A3"], ws["A3"].font = "All time", Font(bold=True)
+        for i, (label, val) in enumerate(totals, start=4):
+            ws.cell(i, 1, label)
+            ws.cell(i, 2, val).font = Font(bold=True, size=12)
+        if applied:
+            ws.cell(4 + len(totals), 1, "Interview rate")
+            ws.cell(4 + len(totals), 2, f"{inter / applied:.0%}").font = Font(bold=True, size=12)
+        start = 14
+        ws.cell(start, 1, "Week by week").font = Font(bold=True)
+        cols = ["week", "found", "good_matches", "applied", "interviews", "offers", "rejected"]
+        for j, c in enumerate(cols, start=1):
+            cell = ws.cell(start + 1, j, c.replace("_", " "))
+            cell.fill, cell.font = HEADER_FILL, HEADER_FONT
+        wk = self.weekly()
+        for i, r in enumerate(wk, start=start + 2):
+            for j, c in enumerate(cols, start=1):
+                ws.cell(i, j, r[c])
+        top: dict[str, int] = {}
+        for r in jobs:
+            if r.get("score") not in ("", None) and float(r["score"]) >= 4.0:
+                top[r["company"]] = top.get(r["company"], 0) + 1
+        ws["D3"], ws["D3"].font = "Top companies (good matches)", Font(bold=True)
+        for i, (c, n) in enumerate(sorted(top.items(), key=lambda x: -x[1])[:8], start=4):
+            ws.cell(i, 4, c)
+            ws.cell(i, 5, n)
+        ws.column_dimensions["A"].width = 24
+        ws.column_dimensions["D"].width = 30
+        if wk:
+            ch = BarChart()
+            ch.title, ch.y_axis.title = "Each week", "jobs"
+            ch.add_data(Reference(ws, min_col=2, max_col=4, min_row=start + 1, max_row=start + 1 + len(wk)),
+                        titles_from_data=True)
+            ch.set_categories(Reference(ws, min_col=1, min_row=start + 2, max_row=start + 1 + len(wk)))
+            ch.height, ch.width = 7.5, 16
+            ws.add_chart(ch, "G3")
 
     # ---------- jobs ----------
     def job_index(self) -> dict[str, dict]:
@@ -142,10 +238,13 @@ class Tracker:
         if not row:
             return False
         current = status_rank(row.get("status"))
+        before = row.get("status")
         if force and current < status_rank("prepared"):
             row["status"] = status
         elif status_rank(status) > current:
             row["status"] = status
+        if row.get("status") != before:
+            row["status_date"] = date.today().isoformat()
         if notes:
             row["notes"] = f"{row['notes']} | {notes}".strip(" |") if row.get("notes") else notes
         return True

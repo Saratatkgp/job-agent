@@ -9,7 +9,7 @@ or `scripts/setup.sh` (Mac/Linux). Needs git, Python 3.10+, Node.js 22.19+.
 
 ## The playbook
 The full playbook is `.claude/skills/job-agent/SKILL.md` (the "Boss"). Follow it exactly.
-It has these commands: **setup**, **run**, **today**, **learn**, **done**, **report**.
+It has these commands: **setup**, **run**, **today**, **learn**, **done**, **sync-email**, **followed-up**, **report**.
 
 The three helpers are described in:
 - `.claude/agents/job-finder.md` - Helper 1: find + score jobs
