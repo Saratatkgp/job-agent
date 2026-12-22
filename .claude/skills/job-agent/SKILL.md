@@ -49,6 +49,13 @@ Ask which person if it is not clear (`ls profiles/`, ignore `_template` and `sam
 6. Show the person the daily message from `reports/<name>/daily/<today>.md`, in plain language.
    Point them to the Excel file `data/<name>/job-tracker.xlsx`.
 
+### `/job-agent prepare <name> <company or job link>` - one tailored CV on request
+Saves tokens: the daily run can skip CV writing, and the person asks only for jobs they care about.
+Find the job in the tracker (or add it from the link to `inbox/jobs/` and run `--no-scan`), then do
+Helper 2's steps for that one job only: cv.md + cover-letter.md + review.md in its app_folder,
+`python -m jobagent pdf <name> "<app_folder>"`, status "prepared". Check-first: never submit.
+Tip: keep one general CV + cover letter in `output/generic-<role>/` for everyday applications.
+
 ### `/job-agent today <name>`
 Show today's daily message (run step 5 first if it is missing).
 

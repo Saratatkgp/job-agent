@@ -61,6 +61,7 @@ form_answers:             # fixed answers for application forms (never guessed b
 
 agent:
   max_applications_per_day: 10
+  max_ai_scores_per_run: 15   # only the top N keyword matches are read by the AI (saves tokens)
   min_score: 4.0          # out of 5
   auto_submit: false      # true only after 2 weeks of check-first
   people_per_day: 5

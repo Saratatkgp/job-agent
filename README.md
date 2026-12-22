@@ -112,6 +112,14 @@ schtasks /Create /TN "JobAgent" /SC DAILY /ST 08:00 /TR "powershell -ExecutionPo
 The result is the daily message in `reports/<name>/daily/` and the updated Excel file. To get it on your phone,
 let your assistant email it to you (Claude Duet, ChatGPT tasks or Gemini can then show it in your morning brief).
 
+## Keeping AI cost low
+
+- The daily search (career-ops, Apify, Excel) uses no AI at all.
+- `agent.max_ai_scores_per_run` (default 15): only the best keyword matches are read and scored by the AI.
+- Run the AI scoring 2-3 days a week instead of daily, on a small, cheap model.
+- Use one general CV + cover letter for most applications; ask for a tailored one only for jobs you
+  really want (`/job-agent prepare <name> <company>`).
+
 ## About LinkedIn's own API
 
 LinkedIn's free developer access only covers sign-in, posting to your own profile and basic profile info.

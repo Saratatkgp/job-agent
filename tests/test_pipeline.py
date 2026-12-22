@@ -173,3 +173,19 @@ def test_auto_submit_gate_and_follow_up(paths):
     acme["status"], acme["status_date"] = "applied", (TODAY - timedelta(days=9)).isoformat()
     msg = daily_message(t, "sample", "Asha Rao", False, TODAY)
     assert "Follow up (1)" in msg and "Acme AI" in msg
+
+
+def test_ai_scoring_is_capped(paths):
+    import json as _json
+    prof_file = paths.profile_file
+    txt = prof_file.read_text(encoding="utf-8")
+    if "max_ai_scores_per_run" not in txt:
+        txt = txt.replace("agent:\n", "agent:\n  max_ai_scores_per_run: 1\n", 1)
+    else:
+        import re
+        txt = re.sub(r"max_ai_scores_per_run: \d+", "max_ai_scores_per_run: 1", txt)
+    prof_file.write_text(txt, encoding="utf-8")
+    write_inbox(paths, "jobs", sample_jobs(), "batch1")
+    run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
+    to_score = _json.loads((paths.data / "work" / "to_score.json").read_text(encoding="utf-8"))
+    assert len(to_score) <= 1

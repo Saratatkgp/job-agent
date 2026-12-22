@@ -171,6 +171,10 @@ def write_work_lists(paths: Paths, profile: Profile, tracker: Tracker, fetch: bo
     jobs = tracker.rows["Jobs"]
     to_score = [dict(r) for r in jobs if r.get("status") == "new"
                 and str(r.get("score_reason", "")).startswith("quick")]
+    # Save AI tokens: only the best keyword matches (newest first on ties) go to the AI.
+    # The rest stay "new" and get their turn on a later run.
+    to_score.sort(key=lambda r: (float(r.get("score") or 0), str(r.get("found_on", ""))), reverse=True)
+    to_score = to_score[:profile.max_ai_scores]
     to_apply = [dict(r) for r in jobs if r.get("status") == "shortlisted"]
     people = due_today(tracker.rows["People"])
     from .render import app_dir

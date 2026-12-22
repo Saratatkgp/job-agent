@@ -56,6 +56,11 @@ class Profile:
         return int(self.get("agent", "max_applications_per_day", 10))
 
     @property
+    def max_ai_scores(self) -> int:
+        """How many jobs the AI reads and scores per run (keeps token cost down)."""
+        return int(self.get("agent", "max_ai_scores_per_run", 15))
+
+    @property
     def people_per_day(self) -> int:
         return int(self.get("agent", "people_per_day", 5))
 
