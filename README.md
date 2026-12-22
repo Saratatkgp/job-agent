@@ -102,7 +102,7 @@ Edit the **status** column in Excel yourself (applied / interview / rejected / o
 ## Run it every morning by itself
 
 `scripts/daily.ps1` (Windows) runs the whole daily job: the Python pipeline, then your AI assistant for the
-helpers (Claude Code by default: `claude -p "/job-agent run <name>"`; change the line for another assistant).
+helpers if you pass `-Assistant` (for example `-Assistant 'claude -p "/job-agent run {0}"'`).
 Schedule it once:
 
 ```powershell
