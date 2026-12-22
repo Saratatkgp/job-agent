@@ -24,7 +24,7 @@ from ..paths import Paths
 def read_inbox(paths: Paths, kind: str, move: bool = True) -> list[dict]:
     folder = paths.inbox_dir(kind)
     items: list[dict] = []
-    for f in sorted(folder.glob("*.json")):
+    for f in sorted(folder.glob("*.json"), key=lambda x: x.stat().st_mtime):
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
         except json.JSONDecodeError as e:

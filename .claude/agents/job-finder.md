@@ -28,7 +28,8 @@ where `source` is like `apify-naukri`, `apify-linkedin`, `gmail-alert`, `web-gre
 
 ## Part 2 - score the waiting jobs
 For each job in `to_score.json` (max 40 per run):
-- Read the posting (WebFetch; if blocked, use the description you have).
+- Read the posting from its `posting_file` (full text fetched by the pipeline from the job board's public API).
+  If `posting_file` is empty, try WebFetch; if that fails too, score from title/company/location and write "not read".
 - Use the career-ops scoring idea (`engine/career-ops/modes/oferta.md`, blocks A-B: role summary, CV match)
   and the ai-job-search five checks (`engine/ai-job-search/.claude/skills/job-application-assistant/04-job-evaluation.md`:
   skills, experience, culture, location, career fit). Keep it short - no full report.

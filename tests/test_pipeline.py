@@ -56,7 +56,7 @@ def test_profile_missing_fields(tmp_path):
 
 def test_full_run(paths):
     write_inbox(paths, "jobs", sample_jobs(), "batch1")
-    res = run("sample", scan=False, paths=paths, today=TODAY)
+    res = run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
     assert res.found == 5
     assert res.blocked == 1          # ExampleSoft
     assert res.new == 3              # duplicate merged, blocked dropped
@@ -71,14 +71,14 @@ def test_full_run(paths):
 
 def test_ai_scores_and_status_never_moves_back(paths):
     write_inbox(paths, "jobs", sample_jobs(), "batch1")
-    run("sample", scan=False, paths=paths, today=TODAY)
+    run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
     t = Tracker(paths.tracker)
     acme = next(r for r in t.rows["Jobs"] if r["company"] == "Acme AI")
     beta = next(r for r in t.rows["Jobs"] if r["company"] == "Beta Labs")
     write_inbox(paths, "scores", [{"key": acme["key"], "score": 4.6, "reason": "strong fit"},
                                   {"url": beta["url"], "score": 3.1, "reason": "too junior"}], "s1")
     write_inbox(paths, "applications", [{"key": acme["key"], "status": "applied", "notes": "submitted"}], "a1")
-    run("sample", scan=False, paths=paths, today=TODAY)
+    run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
     t = Tracker(paths.tracker)
     rows = {r["company"]: r for r in t.rows["Jobs"]}
     assert rows["Acme AI"]["status"] == "applied"
@@ -93,7 +93,7 @@ def test_people_warmup(paths):
     write_inbox(paths, "companies", [{"name": "Acme AI", "funding": "Raised $40M, Nov 2026"}], "c1")
     write_inbox(paths, "people", [{"name": "Priya S", "company": "Acme AI", "role": "hr",
                                    "linkedin": "https://linkedin.com/in/priya-s", "why": "Talent lead"}], "p1")
-    res = run("sample", scan=False, paths=paths, today=TODAY)
+    res = run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
     assert res.people_added == 1 and res.companies_added == 1
     t = Tracker(paths.tracker)
     p = t.rows["People"][0]
@@ -111,7 +111,7 @@ def test_nurture_steps():
 def test_monthly_report(paths):
     from jobagent.digest import monthly_report
     write_inbox(paths, "jobs", sample_jobs(), "batch1")
-    run("sample", scan=False, paths=paths, today=TODAY)
+    run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
     t = Tracker(paths.tracker)
     text = monthly_report(t, "Asha Rao", TODAY.strftime("%Y-%m"))
     assert "Monthly report" in text
@@ -128,3 +128,15 @@ def test_careerops_history_only_added(paths):
     jobs = new_jobs_from_history(paths)
     assert [j.title for j in jobs] == ["AI Architect"] and jobs[0].posted == "2026-12-20"
     assert new_jobs_from_history(paths) == []        # nothing new on the next run
+
+
+def test_ai_score_revives_quick_skip(paths):
+    write_inbox(paths, "jobs", sample_jobs(), "batch1")
+    run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
+    t = Tracker(paths.tracker)
+    gamma = next(r for r in t.rows["Jobs"] if r["company"] == "Gamma")
+    assert gamma["status"] == "skipped"
+    write_inbox(paths, "scores", [{"key": gamma["key"], "score": 4.5, "reason": "great"}], "s1")
+    run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
+    t = Tracker(paths.tracker)
+    assert t.job_index()[gamma["key"]]["status"] == "shortlisted"

@@ -72,20 +72,30 @@ def helper1_find(paths: Paths, profile: Profile, tracker: Tracker, res: RunResul
     for s in read_inbox(paths, "scores"):
         key = s.get("key") or tracker.find_key_by_url(s.get("url", ""))
         if key and s.get("score") is not None:
+            row = tracker.job_index().get(key, {})
+            # skipped because of a low score (not by the person) -> a new, higher score may revive it
+            old_score = row.get("score")
+            auto_skipped = (row.get("status") == "skipped"
+                            and (str(row.get("score_reason", "")).startswith("quick")
+                                 or (old_score not in ("", None) and float(old_score) < profile.min_score)))
             tracker.set_score(key, s["score"], s.get("reason", "ai score"))
             if float(s["score"]) < profile.min_score:
                 tracker.set_status(key, "skipped", force=True)
+            elif auto_skipped:              # the quick check was wrong; the AI likes it
+                tracker.set_status(key, "new", force=True)
 
-    # shortlist today's best, up to the daily cap
-    open_short = sum(1 for r in tracker.rows["Jobs"] if r.get("status") == "shortlisted")
-    room = max(profile.max_per_day - open_short, 0)
-    candidates = [r for r in tracker.rows["Jobs"]
-                  if r.get("status") == "new" and r.get("score") not in ("", None)
-                  and float(r["score"]) >= profile.min_score]
-    candidates.sort(key=lambda r: (not str(r.get("score_reason", "")).startswith("quick"),
-                                   float(r["score"])), reverse=True)
-    for r in candidates[:room]:
-        tracker.set_status(r["key"], "shortlisted")
+    # shortlist = the best open jobs, up to the daily cap (AI-scored first, then by score)
+    def rank(r):
+        return (not str(r.get("score_reason", "")).startswith("quick"), float(r["score"]))
+    pool = [r for r in tracker.rows["Jobs"]
+            if r.get("status") in ("new", "shortlisted") and r.get("score") not in ("", None)
+            and float(r["score"]) >= profile.min_score]
+    pool.sort(key=rank, reverse=True)
+    best = {r["key"] for r in pool[:profile.max_per_day]}
+    for r in pool:
+        want = "shortlisted" if r["key"] in best else "new"
+        if r["status"] != want:
+            tracker.set_status(r["key"], want, force=True)
     short = [r for r in tracker.rows["Jobs"] if r.get("status") == "shortlisted"]
     res.shortlisted = len(short)
     res.basket_a = sum(1 for r in short if r.get("basket") == "A")
@@ -126,14 +136,19 @@ def helper3_people(paths: Paths, profile: Profile, tracker: Tracker, res: RunRes
 
 
 # ---------------- work lists for the Claude agents ----------------
-def write_work_lists(paths: Paths, profile: Profile, tracker: Tracker) -> None:
+def write_work_lists(paths: Paths, profile: Profile, tracker: Tracker, fetch: bool = True) -> None:
     work = paths.data / "work"
     work.mkdir(parents=True, exist_ok=True)
     jobs = tracker.rows["Jobs"]
-    to_score = [r for r in jobs if r.get("status") == "new"
+    to_score = [dict(r) for r in jobs if r.get("status") == "new"
                 and str(r.get("score_reason", "")).startswith("quick")]
-    to_apply = [r for r in jobs if r.get("status") == "shortlisted"]
+    to_apply = [dict(r) for r in jobs if r.get("status") == "shortlisted"]
     people = due_today(tracker.rows["People"])
+    if fetch:
+        from .postings import save_postings
+        files = save_postings(to_score + to_apply, work / "postings")
+        for r in to_score + to_apply:
+            r["posting_file"] = files.get(r["key"]) or ""
     lists = {
         "to_score.json": to_score,
         "to_apply.json": {"auto_submit": profile.auto_submit,
@@ -149,7 +164,7 @@ def write_work_lists(paths: Paths, profile: Profile, tracker: Tracker) -> None:
 
 # ---------------- the Boss ----------------
 def run(profile_name: str, scan: bool = True, paths: Paths | None = None,
-        today: date | None = None) -> RunResult:
+        today: date | None = None, fetch: bool = True) -> RunResult:
     paths = (paths or Paths(profile_name)).ensure()
     profile = load_profile(profile_name, paths.profile_file)
     tracker = Tracker(paths.tracker)
@@ -168,7 +183,7 @@ def run(profile_name: str, scan: bool = True, paths: Paths | None = None,
                      "people_added": res.people_added, "notes": " | ".join(res.messages)})
     tracker.rebuild_monthly()
     tracker.save()
-    write_work_lists(paths, profile, tracker)
+    write_work_lists(paths, profile, tracker, fetch)
 
     msg = daily_message(tracker, profile_name, profile.full_name, profile.auto_submit, today)
     digest = paths.reports_daily / f"{today.isoformat()}.md"
