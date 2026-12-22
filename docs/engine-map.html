@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job agent: how it works</title>
+<meta name="description" content="A simple map of an AI job agent: a manager agent and three worker agents, the memory they share, the scheduler that wakes them, what you do, and where applications go. Play a user story to see each step as a pipeline. Switch between laptop and cloud.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0b;--panel:#151515;--ink:#f4f4ef;--mute:#a9a9a1;--y:#FFD400;--ext:#cfcfc8;--run:#FFD400;--ag:#ff9a5c;--mem:#4fd1c5;--usr:#7fb0ff;--out:#5b9dff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,"Segoe UI",system-ui,sans-serif}
+h1,h2,h3{font-family:Bahnschrift,"Barlow Semi Condensed","Segoe UI",sans-serif;font-weight:700;line-height:1.08;margin:0}
+.wrap{max-width:1500px;margin-inline:auto;padding:clamp(20px,3vw,40px) max(3vw,16px)}
+h1{font-size:clamp(32px,4.4vw,50px)}
+h1 i{font-style:normal;color:var(--y)}
+.lede{color:var(--mute);max-width:70ch;margin:10px 0 0;font-size:17.5px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.bar .lb{color:var(--mute);font-weight:600}
+.mode{display:inline-flex;border:1.5px solid #3a3a3a;border-radius:999px;padding:3px;background:#111}
+.mode button{font:600 15px Barlow,sans-serif;color:var(--ink);background:none;border:0;border-radius:999px;padding:8px 18px;min-height:40px;cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--y);color:#0b0b0b}
+.jb{font:600 15px Barlow,sans-serif;color:var(--ink);background:#161616;border:1.5px solid #3a3a3a;border-radius:999px;padding:9px 15px;min-height:42px;cursor:pointer}
+.jb:hover{border-color:var(--y)}
+.jb[aria-pressed=true]{background:var(--y);color:#0b0b0b;border-color:var(--y)}
+button:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+
+/* ---------- stage: map + pipeline ---------- */
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:24px;align-items:start}
+.stage.story{grid-template-columns:minmax(0,1fr) 330px}
+.map{display:grid;grid-template-columns:minmax(160px,200px) minmax(130px,160px) minmax(0,1fr) 44px minmax(160px,200px)}
+.side{display:flex;flex-direction:column;justify-content:space-evenly;gap:12px;padding:14px;border-radius:18px;background:color-mix(in srgb,var(--c) 8%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
+.ttl{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.ttl h2{font-size:20px;color:var(--c)}
+.ttl span{color:var(--mute);font-size:14px}
+.gut{display:flex;align-items:center;justify-content:center}
+.link{display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--mute);font-size:12.5px;font-weight:600;text-align:center;line-height:1.15}
+.link .ar{font-size:24px;line-height:1;color:var(--c)}
+#g1{flex-direction:column;justify-content:space-evenly;padding:0 10px}
+#g1 .sched{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+#g1 .sched .box{width:100%}
+.center{display:flex;flex-direction:column}
+.lane{padding:14px;border-radius:18px;background:color-mix(in srgb,var(--c) 8%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:stretch}
+.row .box{flex:1 1 120px;max-width:250px}
+.down{display:flex;align-items:center;justify-content:center;gap:10px;height:44px;color:var(--mute);font-size:14px;font-weight:600}
+.down .ar{color:var(--y);font-size:24px;line-height:1}
+
+/* agent team: manager on top, 3 workers below, joined by lines */
+.team .mgr{display:flex;justify-content:center;position:relative;padding-bottom:22px}
+.team .mgr .box{flex:0 1 330px}
+.team .mgr::after{content:"";position:absolute;left:50%;bottom:0;height:22px;border-left:2px solid var(--ag)}
+.team .kids{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:22px}
+.team .kids::before{content:"";position:absolute;top:0;left:16.6%;right:16.6%;border-top:2px solid var(--ag)}
+.team .kids .k{position:relative;display:flex}
+.team .kids .k::before{content:"";position:absolute;left:50%;top:-22px;height:22px;border-left:2px solid var(--ag)}
+.team .kids .k .box{flex:1}
+.team .lbl{position:absolute;left:50%;transform:translateX(-50%);top:2px;background:var(--bg);color:var(--mute);font-size:12.5px;font-weight:600;padding:0 8px;white-space:nowrap;z-index:1}
+
+.box{position:relative;text-align:left;font:inherit;color:var(--ink);background:#111;border:1.5px solid color-mix(in srgb,var(--c) 70%,#000);border-radius:12px;padding:10px 12px;cursor:pointer;transition:opacity .2s,box-shadow .2s,background .2s}
+.box:hover{background:#1a1a1a}
+.box .ic{font-size:20px;line-height:1}
+.box b{display:block;font-family:Bahnschrift,"Barlow Semi Condensed",sans-serif;font-size:18px;line-height:1.15;margin-top:4px}
+.box .s{display:block;font-size:13.5px;color:var(--mute);line-height:1.3;margin-top:3px}
+.box .n{display:inline-block;margin-top:6px;font-size:12px;font-weight:600;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 60%,#000);border-radius:999px;padding:0 8px}
+.box.big{border-width:2.5px}
+.box.big b{font-size:23px}
+.box.chg::after{content:"cloud";position:absolute;top:-9px;right:10px;font:700 11px Barlow,sans-serif;background:var(--y);color:#0b0b0b;border-radius:999px;padding:1px 7px}
+.box.lit{box-shadow:0 0 0 2px var(--c),0 0 22px color-mix(in srgb,var(--c) 55%,transparent);background:#1b1b1b}
+.map.dim .box:not(.lit){opacity:.22}
+
+/* ---------- pipeline panel ---------- */
+#pipe{display:none;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--panel);border:1.5px solid var(--y);border-radius:16px;padding:16px}
+.stage.story #pipe{display:block}
+#pipe .k{font-size:13px;font-weight:600;color:var(--y)}
+#pipe h3{font-size:24px;margin-top:2px}
+#pipe .us{margin:8px 0 0;color:var(--mute);font-size:15px;font-style:italic}
+#pipe .nt{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#1d1d12;border:1px solid #6b5d00;font-size:14.5px;line-height:1.4}
+#pipe ol{list-style:none;margin:14px 0 0;padding:0;position:relative}
+#pipe ol::before{content:"";position:absolute;left:14px;top:14px;bottom:14px;border-left:2px dashed #333}
+#pipe li{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;padding:7px 0;cursor:pointer}
+#pipe li .num{position:relative;z-index:1;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 14px Barlow,sans-serif;background:#1d1d1d;border:2px solid #3a3a3a;color:var(--mute)}
+#pipe li .who{display:inline-block;font-size:12.5px;font-weight:700;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 55%,#000);border-radius:999px;padding:0 8px}
+#pipe li .arrow{color:var(--mute);font-size:12.5px;font-weight:600;margin:0 4px}
+#pipe li p{margin:3px 0 0;font-size:15px;line-height:1.35;color:var(--mute)}
+#pipe li.done .num{border-color:#555;color:#777}
+#pipe li.cur .num{background:var(--y);border-color:var(--y);color:#0b0b0b}
+#pipe li.cur p{color:var(--ink)}
+#pipe li.cur{background:#1d1d12;border-radius:10px;margin:0 -8px;padding:7px 8px}
+#pipe .ctl{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.cb{font:600 14px Barlow,sans-serif;background:#222;color:var(--ink);border:1px solid #3a3a3a;border-radius:10px;min-width:44px;min-height:42px;padding:0 12px;cursor:pointer}
+.cb:hover{border-color:var(--y)}
+
+/* ---------- detail card ---------- */
+#card{position:fixed;left:16px;bottom:16px;z-index:9;width:min(400px,calc(100vw - 32px));max-height:82vh;overflow:auto;background:var(--panel);border:1.5px solid var(--c);border-radius:16px;padding:16px;box-shadow:0 18px 50px #000c;display:none}
+#card.on{display:block;animation:pin .18s ease-out}
+@keyframes pin{from{opacity:0;transform:translateY(8px)}}
+#card .hd{display:flex;justify-content:space-between;gap:10px}
+#card .crumb{font-size:13px;color:var(--c);font-weight:600}
+#card h3{font-size:25px;margin-top:2px}
+#card .x{flex:none;width:42px;height:42px;margin:-8px -8px 0 0;border:0;background:none;color:var(--ink);font-size:24px;cursor:pointer;border-radius:10px}
+#card .x:hover{background:#262626}
+#card p{margin:10px 0 0;font-size:16px}
+#card dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:12px 0 0;font-size:15px}
+#card dt{color:var(--c);font-weight:600}
+#card dd{margin:0}
+#card ul{margin:12px 0 0;padding-left:18px;font-size:15px}
+#card li+li{margin-top:5px}
+#card h4{margin:16px 0 8px;font-size:15px;color:var(--mute)}
+#card .sk{display:grid;gap:7px}
+#card .sk div{background:#1c1c1c;border:1px solid color-mix(in srgb,var(--c) 45%,#000);border-radius:10px;padding:7px 10px}
+#card .sk b{display:block;font-size:15px}
+#card .sk code{font-family:Consolas,"Cascadia Mono",monospace;font-size:14px;color:var(--y)}
+#card .sk code.cmd{display:inline-block;margin-top:4px;font-size:12.5px;border:1px solid #4a4300;border-radius:6px;padding:0 6px}
+#card .sk span{display:block;color:var(--mute);font-size:13.5px;line-height:1.3}
+
+/* ---------- sections ---------- */
+section{margin-top:clamp(30px,4vw,54px)}
+section h2.big{font-size:clamp(26px,3vw,34px)}
+section .sub{color:var(--mute);margin:6px 0 18px}
+.day{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+.t{background:#121212;border:1px solid #262626;border-radius:14px;padding:14px}
+.t .tm{font:700 22px Bahnschrift,"Barlow Semi Condensed",sans-serif;color:var(--y)}
+.t b{display:block;margin-top:4px;font-size:16.5px}
+.t span{color:var(--mute);font-size:14.5px}
+.cmp{width:100%;border-collapse:collapse;font-size:15.5px}
+.cmp th,.cmp td{padding:11px 12px;border-bottom:1px solid #262626;text-align:left;vertical-align:top}
+.cmp thead th{font:700 19px Bahnschrift,"Barlow Semi Condensed",sans-serif;cursor:pointer}
+.cmp thead th.on{color:var(--y)}
+.cmp tbody th{color:var(--mute);font-weight:600;width:22%}
+.cmp td{cursor:pointer}
+.cmp td.on{background:#16160c}
+.note{color:var(--mute);font-size:15px;margin:14px 0 0;max-width:80ch}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}
+.rule{border-top:3px solid var(--y);padding-top:10px}
+.rule b{display:block;font-family:Bahnschrift,"Barlow Semi Condensed",sans-serif;font-size:19px}
+.rule span{color:var(--mute);font-size:15px}
+footer{color:var(--mute);font-size:13px;margin-top:40px}
+
+@media(max-width:1250px){.stage.story{grid-template-columns:minmax(0,1fr)}#pipe{position:static;max-height:none;order:-1}}
+@media(max-width:980px){
+ .map{grid-template-columns:minmax(0,1fr)}
+ .gut{padding:8px 0}.gut .link{flex-direction:row}
+ #g1{flex-direction:row;gap:14px}#g1 .sched{flex-direction:row}#g1 .sched .box{max-width:260px}
+ .side{flex-direction:row;flex-wrap:wrap}.side .box{flex:1 1 160px}
+ #memCol{order:3}#g1{order:2}#centerCol{order:1}#g2{order:4}#userCol{order:5}
+ .team .kids{grid-template-columns:minmax(0,1fr)}.team .kids::before,.team .kids .k::before{display:none}
+}
+@media(prefers-reduced-motion:reduce){#card.on{animation:none}.box{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Job agent, <i>how it works</i></h1>
+  <p class="lede" id="lede"></p>
+  <div class="bar"><span class="lb">Runs on:</span>
+    <div class="mode" id="mode" role="group" aria-label="Where it runs"><button data-m="L" aria-pressed="true">Laptop</button><button data-m="C" aria-pressed="false">Cloud</button></div>
+  </div>
+  <div class="bar" role="group" aria-label="User stories"><span class="lb">User stories:</span><div id="jbtns" style="display:contents"></div></div>
+</header>
+
+<div class="stage" id="stage">
+<div class="map" id="map">
+  <div class="side" id="memCol" style="--c:var(--mem)">
+    <div class="ttl"><h2>Memory</h2></div>
+  </div>
+
+  <div class="gut" id="g1">
+    <div class="link" style="--c:var(--mem)"><span class="ar">⇄</span>agents read<br>&amp; save</div>
+    <div class="sched" id="schedSlot"></div>
+  </div>
+
+  <div class="center" id="centerCol">
+    <div class="lane" style="--c:var(--ext)"><div class="ttl"><h2>External</h2><span>where jobs and data come from</span></div><div class="row" id="r-ext"></div></div>
+    <div class="down"><span class="ar">↓</span>jobs and data come in</div>
+    <div class="lane team" style="--c:var(--ag)">
+      <div class="ttl"><h2>Agent team</h2><span>one manager, three workers</span></div>
+      <div class="mgr" id="r-mgr"></div>
+      <div class="kids" id="r-ag"><span class="lbl">gives each agent its job</span></div>
+    </div>
+    <div class="down"><span class="ar">↓</span>you check, then you apply</div>
+    <div class="lane" style="--c:var(--out)"><div class="ttl"><h2>Output</h2><span>where it lands</span></div><div class="row" id="r-out"></div></div>
+  </div>
+
+  <div class="gut" id="g2"><div class="link" style="--c:var(--usr)"><span class="ar">⇄</span>you check<br>&amp; decide</div></div>
+  <div class="side" id="userCol" style="--c:var(--usr)">
+    <div class="ttl"><h2>User</h2></div>
+  </div>
+</div>
+
+<aside id="pipe" aria-live="polite"></aside>
+</div>
+
+<div id="card" role="dialog"></div>
+
+<section>
+  <h2 class="big">A normal day</h2>
+  <p class="sub" id="daysub"></p>
+  <div class="day" id="day"></div>
+</section>
+
+<section>
+  <h2 class="big">Laptop or cloud?</h2>
+  <p class="sub">Same agents, same results. Only the place they run changes. Click a column to switch the map.</p>
+  <table class="cmp" id="cmp">
+    <thead><tr><th></th><th data-m="L">On the laptop (today)</th><th data-m="C">In the cloud (later)</th></tr></thead>
+    <tbody>
+      <tr><th>Laptop needs to be</th><td data-m="L">On, or asleep and plugged in</td><td data-m="C">Nothing. It can be off</td></tr>
+      <tr><th>Who wakes the agents</th><td data-m="L">A Windows timer + the Claude app</td><td data-m="C">A free cloud timer (GitHub)</td></tr>
+      <tr><th>Job tracker</th><td data-m="L">Excel file with a dashboard</td><td data-m="C">Google Sheet, opens on your phone</td></tr>
+      <tr><th>Morning report</th><td data-m="L">A page you open on the laptop</td><td data-m="C">An email; Claude on your phone tells you</td></tr>
+      <tr><th>Extra cost</th><td data-m="L">None beyond your Claude plan</td><td data-m="C">About $1–2 a month for the AI</td></tr>
+      <tr><th>Good for</th><td data-m="L">Starting out, full privacy</td><td data-m="C">Hands-free mornings, travel, a second person</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Moving to the cloud: put your profile in a private online folder, add your keys as secrets, turn on the cloud timer, and switch the tracker to Google Sheets. About a day of setup.</p>
+</section>
+
+<section>
+  <h2 class="big">Rules it never breaks</h2>
+  <div class="rules" id="rl" style="margin-top:16px"></div>
+</section>
+
+<footer>Job agent · open source · updated 22 Dec 2026</footer>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+let M=location.hash==="#cloud"?"C":"L";
+const C={ext:"var(--ext)",run:"var(--run)",ag:"var(--ag)",mem:"var(--mem)",usr:"var(--usr)",out:"var(--out)"};
+const G={ext:"External",run:"Scheduler",ag:"Agent team",mem:"Memory",usr:"User",out:"Output"};
+const B=[
+ {id:"pages",g:"ext",ic:"🏢",t:"Company career pages",s:"OpenAI, Anthropic and hundreds more",
+  p:"Many good jobs appear here first. The agent reads them directly, for free.",w:"Every morning",pts:["Reads about 20,000 openings, keeps the ones that match","No login, no cost"]},
+ {id:"boards",g:"ext",ic:"🔎",t:"Job boards",s:"Naukri · LinkedIn · Indeed",
+  p:"Searched through a scraping service, so the agent never logs in to your accounts.",w:"Every morning",pts:["About 150 new jobs a day","Costs about $2.5 a month, inside the free allowance"]},
+ {id:"ai",g:"ext",ic:"✨",t:"Claude AI",s:"The thinking part",
+  p:"Reads and scores jobs, writes CVs and drafts messages. A small, cheap model does the everyday scoring.",w:"Mon, Wed and Fri, plus when you ask",pts:["Scores only the best 15 new jobs each time","Writes CVs only when you ask"],
+  c:{s:"Used through the API",p:"In the cloud, the AI is called directly, pay per use: about $1–2 a month."}},
+ {id:"web",g:"ext",ic:"🌐",t:"Web search",s:"Company funding · people",
+  p:"Public pages about companies and who works there.",w:"When you ask for people",pts:["Every fact keeps its source link"]},
+
+ {id:"clock",g:"run",ic:"⏰",t:"Scheduler",s:"Every morning, 8:00 AM",
+  p:"The alarm clock. Every morning at 8:00 it wakes the Manager agent to start the search. On Mon, Wed and Fri at 8:30 it wakes it again for scoring.",w:"8:00 daily · 8:30 Mon/Wed/Fri",
+  pts:["Wakes the laptop if it's asleep and plugged in","Laptop was off? It runs as soon as you turn it on"],
+  c:{s:"Every morning, 8:00 AM (cloud)",p:"A free cloud timer wakes the agents at the same times. Your laptop can stay off.",pts:["Runs on a cloud computer","Emails you if a run fails"]}},
+
+ {id:"boss",g:"mgr",ic:"🧭",t:"Manager agent",s:"Plans the day and gives out the work",big:1,
+  p:"The boss. It receives the wake-up call or your request, reads Memory, decides what needs doing, and hands each task to the right worker agent. At the end it writes your report.",w:"Every morning, and whenever you ask",
+  pts:["Runs in Claude (also works with ChatGPT or Gemini)","Never applies or sends anything by itself"],
+  sk:[["/job-agent run","Daily run: the whole morning routine, start to finish"],["/job-agent score","Scoring only: the cheap Mon/Wed/Fri run"],["/job-agent setup","Set up a person: asks your questions, reads your CV"],["/job-agent prepare","Tailored CV for one job (“prepare Anthropic”)"],["/job-agent people","Find companies and HR people to warm up"],["/job-agent today","Today’s top jobs, follow-ups and people"],["/job-agent learn","“skip consulting firms”: remembered for every run"],["/job-agent done","Mark a job as applied; starts the 7-day follow-up clock"],["/job-agent sync-email","Read company replies: interview, rejected or offer"],["/job-agent followed-up","Take a job off the follow-up list"],["/job-agent report","Monthly report: found, applied, interviews, offers"]],
+  c:{p:"Same boss, running in the cloud. For tailored CVs you still talk to it in Claude, from any device."}},
+ {id:"finder",g:"ag",ic:"🎯",t:"Job Finder agent",s:"Finds and scores jobs",
+  p:"Searches everywhere, reads each job in full and gives it a score from 1 to 5 with a reason. Only 4 and above reach you.",w:"Search daily · scoring Mon, Wed, Fri",
+  pts:["Hundreds of jobs in, about 10 good matches out"],
+  sk:[["Career-page scan","Reads company job pages directly","/job-agent run"],["Job-board search","Naukri, LinkedIn and Indeed without logging in","/job-agent run"],["Full job reader","Saves each job’s complete description","/job-agent run"],["Skip list","Drops companies you never want (like your current employer)","/job-agent learn"],["Quick match check","Free keyword check on title, place and company","/job-agent run"],["AI score 1–5","Claude reads the job and explains the score","/job-agent score"],["Shortlist","Keeps the best 10 jobs scoring 4 or more","/job-agent score"]]},
+ {id:"applier",g:"ag",ic:"📄",t:"Job Applier agent",s:"CV + cover letter",
+  p:"For most jobs you use one general CV. For a job you really want, it writes a tailored CV and cover letter, using only true facts from your real CV.",w:"Only when you ask",
+  pts:["Today: you review and press submit","Auto-apply on simple company forms is switched off for now; one setting turns it on"],
+  sk:[["General CV + cover letter","One strong version for everyday applications","/job-agent setup"],["Tailored CV","Rewritten for one job, from your real CV only","/job-agent prepare"],["Cover letter","About 250 words with your best results","/job-agent prepare"],["Honesty check","A second pass removes anything not in your CV","/job-agent prepare"],["Fact-checked PDF","Clean PDF; blocks invented lines","/job-agent prepare"],["Form answers","Salary, notice period, start date, travel","/job-agent setup"],["Auto-apply","Fills and sends simple company forms (Greenhouse, Lever, Ashby). Switched off for now; you can switch it on any time","/job-agent run"]]},
+ {id:"people",g:"ag",ic:"🤝",t:"People Finder agent",s:"HR + referrals",
+  p:"Finds strong companies and the right people there (HR, recruiters, hiring managers), and drafts friendly messages for you.",w:"When you ask, e.g. weekly",
+  pts:["You send everything yourself"],
+  sk:[["Company research","Funding, revenue and size, with source links","/job-agent people"],["People search","HR, recruiters and team leads at those companies","/job-agent people"],["Warm-up plan","Follow → like → comment → connect → ask","/job-agent people"],["Message drafts","Short, friendly notes in your voice","/job-agent people"],["Today’s list","Who to warm up today, in your morning report","/job-agent today"]]},
+
+ {id:"apply",g:"out",ic:"✅",t:"Company job sites",s:"Where you apply",
+  p:"Applications go only to the company's own job page, and you submit them.",w:"When you decide",
+  pts:["LinkedIn, Naukri, Indeed: always you","Company forms (Greenhouse, Lever, Ashby): auto-apply when you switch it on. Off for now"]},
+ {id:"linkedin",g:"out",ic:"💼",t:"LinkedIn",s:"You connect with people",
+  p:"Warm-up with HR and hiring managers, done by you with the drafted messages.",w:"A few minutes a day",pts:["No bots on LinkedIn, ever"]},
+
+ {id:"profile",g:"mem",ic:"👤",t:"Your profile + CV",s:"What you want, who you are",
+  p:"Job titles, places, salary, notice period and your real CV. Every agent reads it.",w:"Read every time",pts:["Stays private, never shared online"],
+  c:{p:"Kept in a private online folder so the cloud can read it.",pts:["Private, never public"]}},
+ {id:"tracker",g:"mem",ic:"📊",t:"Job tracker",s:"Excel with a dashboard",
+  p:"Every job, its score and status, the companies and people, plus a weekly dashboard: found, applied, interviews.",w:"Updated every morning",pts:["You can edit it; the agents keep your edits","new → shortlisted → applied → interview → offer"],
+  c:{s:"Google Sheet with a dashboard",p:"The same tracker as a Google Sheet, so it opens on your phone."}},
+ {id:"report",g:"mem",ic:"📝",t:"Morning report",s:"Today's top jobs",
+  p:"One short page: best new jobs, who to follow up with, and who to warm up today.",w:"Every morning",pts:["Follow-up reminder 7 days after you apply"],
+  c:{s:"Emailed to you",p:"The same page, sent to your email every morning."}},
+
+ {id:"you",g:"usr",ic:"🙋",t:"You",s:"About 10 minutes a day",big:1,
+  p:"You read the report, pick jobs, apply, and click on LinkedIn. You stay in control.",w:"Each morning",
+  pts:["Say “make a CV for OpenAI” for a tailored one","Tell it “applied” so it can remind you to follow up"]},
+ {id:"phone",g:"usr",ic:"📱",t:"Your phone",s:"Optional",
+  p:"You can get the morning report on your phone.",w:"Optional",pts:["Claude, ChatGPT or Gemini can show it to you"],
+  c:{s:"Claude tells you at 8:30",p:"Claude on your phone reads the morning email and tells you the top jobs."}},
+ {id:"mail",g:"usr",ic:"✉️",t:"Your email",s:"Replies from companies",
+  p:"When a company replies, the agent reads it and updates the tracker: interview, rejected or offer.",w:"When you ask",pts:["Read only: never replies or deletes"],
+  c:{w:"Every morning"}}
+];
+
+/* user stories: each step = [ids to light, who, action] */
+function stories(){
+ const L=M==="L";
+ const rep=L?["report","you","Manager agent → Memory","Saves the morning report. You open it on the laptop."]
+            :["report","phone","Manager agent → Your email","Emails the morning report. Claude on your phone tells you the top jobs."];
+ return [
+ {id:"find",t:"Find new jobs",us:"As a job seeker, I want fresh matching jobs every morning without searching myself.",steps:[
+  [["clock","boss"],"Scheduler → Manager agent",L?"8:00 AM: wakes the Manager agent (and the laptop, if it’s asleep).":"8:00 AM: the cloud timer wakes the Manager agent. Laptop can be off."],
+  [["boss","profile"],"Manager agent ← Memory","Reads your profile: job titles, places, companies to skip."],
+  [["boss","finder"],"Manager agent → Job Finder","Sends today’s search to the Job Finder agent."],
+  [["finder","pages"],"Job Finder ← Career pages","Reads about 20,000 openings on company job pages."],
+  [["finder","boards"],"Job Finder ← Job boards","Searches Naukri, LinkedIn and Indeed (about 150 jobs)."],
+  [["finder"],"Job Finder","Removes repeats and skip-list companies; quick match check."],
+  [["finder","tracker"],"Job Finder → Memory","Saves the new jobs to the Job tracker."],
+  [["boss","tracker"],"Manager agent ← Memory","Reads what’s new in the tracker."],
+  [[rep[0],rep[1]],rep[2],rep[3]]]},
+ {id:"score",t:"Pick the best jobs",us:"As a job seeker, I want only the jobs that truly fit me, so I don’t waste time.",steps:[
+  [["clock","boss"],"Scheduler → Manager agent","8:30 AM on Mon, Wed and Fri: wakes the Manager agent for scoring."],
+  [["boss","tracker"],"Manager agent ← Memory","Picks the 15 most promising new jobs from the tracker."],
+  [["boss","finder"],"Manager agent → Job Finder","Hands those 15 jobs to the Job Finder agent."],
+  [["finder","profile"],"Job Finder ← Memory","Reads your profile and each job’s full description."],
+  [["finder","ai"],"Job Finder ← Claude AI","Claude scores each job 1–5 and writes the reason."],
+  [["finder","tracker"],"Job Finder → Memory","Jobs scoring 4+ go on the shortlist; the rest are skipped."],
+  [[rep[0],rep[1]],rep[2],rep[3].replace("morning report","report with the new shortlist")]]},
+ {id:"apply",t:"Apply yourself (LinkedIn · Naukri · Indeed)",us:"As a job seeker, I want to apply to job-board jobs safely, without risking my accounts.",
+  note:"LinkedIn, Naukri and Indeed ban bots, so the agents never apply there. They prepare everything; you press submit.",steps:[
+  [["you","report"],"You ← Memory","You open the report and pick a job from LinkedIn, Naukri or Indeed."],
+  [["you","profile"],"You ← Memory","You use the general CV and cover letter, ready in your profile."],
+  [["you","applier"],"You → Job Applier (optional)","Want it tailored? Ask the Job Applier agent for a CV for this job."],
+  [["you","apply"],"You → Job site","You apply on the site yourself, logged in as you."],
+  [["you","boss"],"You → Manager agent","You tell the Manager agent: “applied to OpenAI”."],
+  [["boss","tracker"],"Manager agent → Memory","Marks the job “applied” with today’s date."],
+  [["boss","report"],"Manager agent → Memory","7 days later, no reply? Adds a follow-up reminder to your report."]]},
+ {id:"auto",t:"Auto-apply (company forms)",us:"As a job seeker, I want simple company forms filled and sent for me, so I apply to more good jobs.",
+  note:"Auto-apply is switched OFF for now: the agents only prepare and you press submit. You can switch it on at any time with one setting. Once on, it only works on simple company forms (Greenhouse, Lever, Ashby), at most 10 a day, and stops at any CAPTCHA or login.",steps:[
+  [["boss","tracker"],"Manager agent ← Memory","Picks shortlisted jobs whose form is on Greenhouse, Lever or Ashby (OpenAI, Anthropic, Cohere use these)."],
+  [["boss"],"Manager agent","Checks the switch: auto-apply ON? If OFF (today), it stops here and lists the job for you."],
+  [["boss","applier"],"Manager agent → Job Applier","Switch ON: hands each job to the Job Applier agent, max 10 a day."],
+  [["applier","profile"],"Job Applier ← Memory","Takes the general CV and your saved answers: salary, notice, start date, travel."],
+  [["applier","apply"],"Job Applier → Company form","Opens the company’s form and fills it. Never on LinkedIn, Naukri or Indeed."],
+  [["applier","you"],"Job Applier → You","A question it has no answer for? Stops and asks you once, then remembers."],
+  [["applier","apply"],"Job Applier → Company form","Submits and saves a screenshot as proof. CAPTCHA or login page? Stops."],
+  [["applier","tracker"],"Job Applier → Memory","Marks the job “applied” with the date."],
+  [[rep[0],rep[1]],rep[2],"Your report lists what was applied for you today."]]},
+ {id:"tailor",t:"Tailor a CV for a dream job",us:"As a job seeker, I want a CV written for one special job, with nothing made up.",steps:[
+  [["you","boss"],"You → Manager agent","You say: “make a CV for Anthropic”."],
+  [["boss","applier"],"Manager agent → Job Applier","Hands that one job to the Job Applier agent."],
+  [["applier","tracker"],"Job Applier ← Memory","Reads the job’s full description from the tracker."],
+  [["applier","profile"],"Job Applier ← Memory","Reads your real CV and profile, the only source of facts."],
+  [["applier","ai"],"Job Applier ← Claude AI","Writes the tailored CV and a 250-word cover letter."],
+  [["applier"],"Job Applier","Honesty check removes anything not in your CV; makes the PDFs."],
+  [["applier","you"],"Job Applier → You","You get cv.pdf, cover-letter.pdf and a list of honest gaps."],
+  [["you","apply"],"You → Company job site","You review it and press submit yourself."]]},
+ {id:"referral",t:"Get a referral",us:"As a job seeker, I want to reach the right HR people so my application gets noticed.",steps:[
+  [["you","boss"],"You → Manager agent","You ask: “find people at my top companies” (or weekly)."],
+  [["boss","tracker"],"Manager agent ← Memory","Reads your shortlist to pick strong companies."],
+  [["boss","people"],"Manager agent → People Finder","Hands the companies to the People Finder agent."],
+  [["people","web"],"People Finder ← Web search","Looks up funding and the right HR people, with sources."],
+  [["people","tracker"],"People Finder → Memory","Saves companies, people, a warm-up plan and drafts."],
+  [["boss","report"],"Manager agent → Memory","Today’s report lists who to warm up, with a drafted note."],
+  [["you","linkedin"],"You → LinkedIn","You follow, like and connect yourself. No bots."]]},
+ {id:"replies",t:"Track replies",us:"As a job seeker, I want my tracker to update itself when companies reply.",steps:[
+  [L?["you","boss"]:["clock","boss"],L?"You → Manager agent":"Scheduler → Manager agent",L?"You say: “check my email”.":"Every morning the cloud timer starts the email check."],
+  [["boss","mail"],"Manager agent ← Your email","Reads company replies. Read only: never replies or deletes."],
+  [["boss","tracker"],"Manager agent → Memory","Moves each job to interview, rejected or offer."],
+  [[rep[0],rep[1]],rep[2],"Your report shows who replied and what to do next."]]},
+ {id:"progress",t:"See my progress",us:"As a job seeker, I want to see each week how my search is going.",steps:[
+  [["you","tracker"],"You ← Memory","You open the tracker’s Dashboard tab."],
+  [["tracker"],"Memory","Week by week: jobs found, good matches, applied, interviews."],
+  [["you","boss"],"You → Manager agent","At month end you ask for the monthly report."],
+  [["boss","tracker"],"Manager agent ← Memory","Counts found, applied, interviews and offers."],
+  [["boss","you"],"Manager agent → You","Gives you a short summary and what to change next month."]]}
+ ];
+}
+
+const by=()=>Object.fromEntries(B.map(b=>[b.id,M==="C"&&b.c?{...b,...b.c,chg:1}:b]));
+let N=by(),S=stories(),st={sel:null,j:null,i:0,play:false,tm:0};
+const gcol=b=>C[b.g==="mgr"?"ag":b.g];
+
+function render(){
+ N=by();S=stories();
+ const box=b=>`<button class="box${b.big?" big":""}${b.chg?" chg":""}" id="b-${b.id}" data-id="${b.id}" style="--c:${gcol(b)}"><span class="ic" aria-hidden="true">${b.ic}</span><b>${b.t}</b><span class="s">${b.s}</span>${b.sk?`<span class="n">${b.sk.length} skills</span>`:""}</button>`;
+ const list=g=>Object.values(N).filter(b=>b.g===g);
+ const put=(el,html)=>{el.querySelectorAll(".box,.k").forEach(x=>x.remove());el.insertAdjacentHTML("beforeend",html)};
+ put($("r-ext"),list("ext").map(box).join(""));
+ put($("r-mgr"),list("mgr").map(box).join(""));
+ put($("r-ag"),list("ag").map(b=>`<div class="k">${box(b)}</div>`).join(""));
+ put($("r-out"),list("out").map(box).join(""));
+ put($("memCol"),list("mem").map(box).join(""));
+ put($("userCol"),list("usr").map(box).join(""));
+ $("schedSlot").innerHTML=box(N.clock)+`<div class="link" style="--c:var(--run)"><span class="ar">→</span>wakes the<br>Manager agent</div>`;
+ $("lede").textContent=M==="L"
+  ?"Every morning a scheduler wakes a manager agent. It shares out the work to three worker agents: one finds and scores jobs, one writes CVs, one finds the right people. They all read and save to one memory. You get a short report, decide and apply. Click any box, or play a user story."
+  :"The same agent team, running on a cloud computer. Your laptop can be off: the report comes to your email and phone. Boxes marked “cloud” work a little differently.";
+ document.querySelectorAll("#mode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===M));
+ document.querySelectorAll("#cmp [data-m]").forEach(c=>c.classList.toggle("on",c.dataset.m===M));
+ $("jbtns").innerHTML=S.map(j=>`<button class="jb" data-j="${j.id}" aria-pressed="${st.j===j.id}">${j.t}</button>`).join("");
+ $("daysub").textContent=M==="L"?"India time, on the laptop.":"India time, in the cloud. The laptop can be off.";
+ $("day").innerHTML=[
+  ["8:00","Scheduler wakes the agents",M==="L"?"Job Finder searches career pages and job boards. The laptop wakes itself if plugged in.":"Job Finder searches career pages and job boards on a cloud computer."],
+  ["8:05","Morning report",M==="L"?"Ready on the laptop.":"Sent to your email; Claude on your phone tells you."],
+  ["8:30","Scoring (Mon, Wed, Fri)","The best 15 new jobs get an AI score; 4+ go on your shortlist."],
+  ["Any time","You","10 minutes: read, apply, connect. Ask for a tailored CV or people when you want."]
+ ].map(([a,b,c])=>`<div class="t"><div class="tm">${a}</div><b>${b}</b><span>${c}</span></div>`).join("");
+ if(st.j)showStep();else paint();
+}
+function paint(){
+ let on=null;
+ if(st.j)on=new Set(S.find(x=>x.id===st.j).steps[st.i][0]);else if(st.sel)on=new Set([st.sel]);
+ $("map").classList.toggle("dim",!!on);
+ document.querySelectorAll(".box").forEach(b=>b.classList.toggle("lit",!!on&&on.has(b.dataset.id)));
+}
+function openCard(id){
+ const b=N[id];st.sel=id;const c=$("card");c.style.setProperty("--c",gcol(b));
+ c.innerHTML=`<div class="hd"><div><div class="crumb">${G[b.g]||"Agent team"}${b.chg?" · cloud version":""}</div><h3>${b.ic} ${b.t}</h3></div><button class="x" aria-label="Close">×</button></div><p>${b.p}</p><dl><dt>When</dt><dd>${b.w}</dd></dl><ul>${b.pts.map(x=>`<li>${x}</li>`).join("")}</ul>${b.sk?`<h4>Skills (${b.sk.length})${b.id==="boss"?" · type these in Claude":" · and the command that runs each"}</h4><div class="sk">${b.sk.map(([n,d,c])=>`<div><b>${n.startsWith("/")?`<code>${n}</code>`:n}</b><span>${d}</span>${c?`<code class="cmd">${c}</code>`:""}</div>`).join("")}</div>`:""}`;
+ c.classList.add("on");paint();
+}
+function closeCard(){st.sel=null;$("card").classList.remove("on");paint()}
+$("map").addEventListener("click",e=>{const b=e.target.closest(".box");if(!b)return;e.stopPropagation();st.sel===b.dataset.id?closeCard():openCard(b.dataset.id)});
+$("card").addEventListener("click",e=>{e.stopPropagation();if(e.target.closest(".x"))closeCard()});
+document.addEventListener("click",e=>{if(st.sel&&!e.target.closest("#card,.box,.jb,#mode,#pipe"))closeCard()});
+
+/* ---------- story + pipeline ---------- */
+const who=s=>{const id=s[0][0];return N[id]};
+function showStep(){
+ const j=S.find(x=>x.id===st.j);if(!j)return;
+ if(st.i>=j.steps.length)st.i=j.steps.length-1;
+ $("stage").classList.add("story");
+ $("pipe").innerHTML=`<div class="k">User story · step ${st.i+1} of ${j.steps.length}</div><h3>${j.t}</h3><p class="us">“${j.us}”</p>${j.note?`<div class="nt">${j.note}</div>`:""}
+  <ol>${j.steps.map((s,i)=>`<li class="${i<st.i?"done":i===st.i?"cur":""}" data-i="${i}"><span class="num">${i+1}</span><div><span class="who" style="--c:${gcol(who(s))}">${s[1]}</span><p>${s[2]}</p></div></li>`).join("")}</ol>
+  <div class="ctl"><button class="cb" id="prev" aria-label="Previous step">◀</button><button class="cb" id="play">${st.play?"Pause":"Play"}</button><button class="cb" id="next" aria-label="Next step">▶</button><button class="cb" id="stop">Close</button></div>`;
+ const cur=$("pipe").querySelector("li.cur");if(cur&&$("pipe").scrollHeight>$("pipe").clientHeight)cur.scrollIntoView({block:"nearest"});
+ paint();
+}
+function tick(){clearTimeout(st.tm);if(st.play)st.tm=setTimeout(()=>{const j=S.find(x=>x.id===st.j);if(!j)return;if(st.i<j.steps.length-1){st.i++;showStep();tick()}else{st.play=false;showStep()}},3200)}
+function startJ(id){closeCard();st.j=id;st.i=0;st.play=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+ document.querySelectorAll(".jb").forEach(b=>b.setAttribute("aria-pressed",b.dataset.j===id));showStep();tick();
+ $("stage").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}
+function stopJ(){st.j=null;st.play=false;clearTimeout(st.tm);$("stage").classList.remove("story");$("pipe").innerHTML="";document.querySelectorAll(".jb").forEach(b=>b.setAttribute("aria-pressed","false"));paint()}
+$("jbtns").addEventListener("click",e=>{const b=e.target.closest(".jb");if(b)st.j===b.dataset.j?stopJ():startJ(b.dataset.j)});
+$("pipe").addEventListener("click",e=>{
+ const j=S.find(x=>x.id===st.j);if(!j)return;
+ const li=e.target.closest("li[data-i]");
+ if(li){st.i=+li.dataset.i;st.play=false;clearTimeout(st.tm);return showStep()}
+ const b=e.target.closest("button");if(!b)return;
+ if(b.id==="next"){if(st.i<j.steps.length-1)st.i++;st.play=false;clearTimeout(st.tm);showStep()}
+ else if(b.id==="prev"){if(st.i>0)st.i--;st.play=false;clearTimeout(st.tm);showStep()}
+ else if(b.id==="play"){if(!st.play&&st.i>=j.steps.length-1)st.i=0;st.play=!st.play;showStep();tick()}
+ else if(b.id==="stop")stopJ();
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){st.sel?closeCard():stopJ()}
+ else if(st.j&&e.key==="ArrowRight"){const j=S.find(x=>x.id===st.j);if(st.i<j.steps.length-1){st.i++;st.play=false;showStep()}}
+ else if(st.j&&e.key==="ArrowLeft"){if(st.i>0){st.i--;st.play=false;showStep()}}});
+
+const setM=m=>{if(m===M)return;M=m;history.replaceState(null,"",m==="C"?"#cloud":"#laptop");closeCard();render()};
+$("mode").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setM(b.dataset.m)});
+$("cmp").addEventListener("click",e=>{const c=e.target.closest("[data-m]");if(c){setM(c.dataset.m);$("stage").scrollIntoView({behavior:"smooth"})}});
+
+$("rl").innerHTML=[
+ ["You press submit (for now)","Auto-apply is off. Switch it on any time for simple company forms only."],
+ ["No bots on job boards","They never log in or click on LinkedIn, Naukri or Indeed."],
+ ["Only true facts","Your CV is never padded. Anything made up is removed."],
+ ["Nothing sent without you","No emails or messages go out on their own."],
+ ["Your data stays private","Your profile, CV and tracker never go online publicly."]
+].map(([b,s])=>`<div class="rule"><b>${b}</b><span>${s}</span></div>`).join("");
+render();
+}
+</script>
+</body>
+</html>

@@ -112,6 +112,10 @@ schtasks /Create /TN "JobAgent" /SC DAILY /ST 08:00 /TR "powershell -ExecutionPo
 The result is the daily message in `reports/<name>/daily/` and the updated Excel file. To get it on your phone,
 let your assistant email it to you (Claude Duet, ChatGPT tasks or Gemini can then show it in your morning brief).
 
+## See how it works
+
+Open `docs/engine-map.html` in a browser: a clickable map of the agents, the memory they share, and step-by-step user stories (laptop and cloud versions).
+
 ## Keeping AI cost low
 
 - The daily search (career-ops, Apify, Excel) uses no AI at all.

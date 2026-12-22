@@ -49,6 +49,16 @@ Ask which person if it is not clear (`ls profiles/`, ignore `_template` and `sam
 6. Show the person the daily message from `reports/<name>/daily/<today>.md`, in plain language.
    Point them to the Excel file `data/<name>/job-tracker.xlsx`.
 
+### `/job-agent score <name>` - scoring only (cheap, used by the schedule)
+1. `python -m jobagent run <name> --no-scan` (the search already ran on its own).
+2. job-finder Part 2 only: score `work/to_score.json` (at most `agent.max_ai_scores_per_run`, default 15),
+   using each job's `posting_file`. No browsing. Write `inbox/scores/`.
+3. `python -m jobagent run <name> --no-scan` - rebuilds the shortlist. Short summary: scored, 4.0+, top 3.
+
+### `/job-agent people <name> [companies]` - companies + HR people on request
+Dispatch **people-finder** (all parts) for the shortlisted companies, or the companies named.
+Then `python -m jobagent run <name> --no-scan`. It only drafts; the person sends everything.
+
 ### `/job-agent prepare <name> <company or job link>` - one tailored CV on request
 Saves tokens: the daily run can skip CV writing, and the person asks only for jobs they care about.
 Find the job in the tracker (or add it from the link to `inbox/jobs/` and run `--no-scan`), then do
