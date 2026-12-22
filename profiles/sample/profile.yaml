@@ -1,0 +1,65 @@
+# FAKE sample person, used only for tests and demos.
+person:
+  full_name: "Asha Rao"
+  email: "asha.rao@example.com"
+  phone: "+91-90000-00000"
+  city: "Bengaluru"
+  country: "India"
+  linkedin: "linkedin.com/in/example-asha"
+  portfolio: "github.com/example-asha"
+  current_title: "Senior ML Engineer"
+  current_company: "ExampleSoft"
+  years_experience: 9
+  cv_file: "cv.md"
+
+targets:
+  job_titles: ["AI Architect", "Head of AI", "Principal ML Engineer"]
+  levels: ["senior", "lead", "head"]
+  locations: ["Bengaluru", "Remote", "Dubai", "London"]
+  remote: "any"
+  min_salary: "45 LPA"
+  current_salary: "38 LPA"
+  notice_period_days: 60
+  needs_visa_for: ["UK", "USA"]
+  open_to_relocate: true
+
+skills:
+  key_skills: ["Python", "LLM", "RAG", "MLOps", "AWS", "Kubernetes", "LangGraph", "System design"]
+  skill_years: {"Python": 9, "LLM": 3, "AWS": 6}
+  education: "B.Tech Computer Science, 2016"
+  certifications: ["AWS Solutions Architect"]
+  languages: ["English", "Hindi", "Kannada"]
+
+companies:
+  types: ["product", "recently-funded", "ai-first"]
+  sizes: ["50-500", "500-5000"]
+  industries_love: ["AI", "SaaS", "fintech"]
+  industries_avoid: ["gambling"]
+  dream_companies: ["Anthropic", "Sarvam AI"]
+  never_apply: ["ExampleSoft"]
+  hr_countries: ["India", "UAE", "UK", "USA"]
+
+story:
+  achievements: ["Built a RAG assistant used by 4,000 staff", "Cut model serving cost 35%"]
+  differentiator: "Ships production AI systems end to end, from data to deployment."
+  pitchable_work: ["Invoice-processing agent", "Support-ticket triage agent"]
+  writing_style: "friendly"
+  writing_sample: ""
+  do_not_mention: []
+
+form_answers:
+  work_authorization: {"India": "citizen", "UAE": "needs visa", "UK": "needs sponsorship"}
+  willing_to_travel: "Up to 25%"
+  gender: "prefer not to say"
+  disability: "prefer not to say"
+  veteran: "prefer not to say"
+  how_did_you_hear: "Company careers page"
+  extra: {}
+
+agent:
+  max_applications_per_day: 10
+  min_score: 4.0
+  auto_submit: false
+  people_per_day: 5
+  digest_channel: "file"
+  run_time: "08:00"

@@ -1,0 +1,117 @@
+import shutil
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from jobagent.baskets import basket_for
+from jobagent.models import Job
+from jobagent.nurture import advance, due_today, next_step
+from jobagent.paths import Paths
+from jobagent.pipeline import run
+from jobagent.profile import ProfileError, load_profile
+from jobagent.sources.inbox import write_inbox
+from jobagent.tracker import Tracker
+
+REPO = Path(__file__).resolve().parent.parent
+TODAY = date(2026, 12, 22)
+
+
+@pytest.fixture
+def paths(tmp_path):
+    shutil.copytree(REPO / "profiles" / "sample", tmp_path / "profiles" / "sample")
+    return Paths("sample", root=tmp_path).ensure()
+
+
+def sample_jobs():
+    return [
+        {"title": "AI Architect", "company": "Acme AI", "url": "https://boards.greenhouse.io/acme/jobs/1",
+         "location": "Bengaluru", "description": "LLM RAG Python AWS MLOps", "source": "test"},
+        {"title": "Head of AI", "company": "Beta Labs", "url": "https://www.naukri.com/job-listings-head-ai-1",
+         "location": "Bengaluru", "description": "LLM Python strategy", "source": "apify-naukri"},
+        {"title": "AI Architect", "company": "Acme AI", "url": "https://www.linkedin.com/jobs/view/999",
+         "location": "Bengaluru, Karnataka", "source": "apify-linkedin"},          # duplicate of job 1
+        {"title": "Accountant", "company": "Gamma", "url": "https://jobs.lever.co/gamma/2",
+         "location": "Chennai", "source": "test"},                                 # poor fit
+        {"title": "AI Architect", "company": "ExampleSoft", "url": "https://jobs.ashbyhq.com/x/3",
+         "location": "Bengaluru", "source": "test"},                               # never-apply list
+    ]
+
+
+def test_baskets():
+    assert basket_for("https://boards.greenhouse.io/a/jobs/1") == ("A", "greenhouse")
+    assert basket_for("https://jobs.lever.co/a/1") == ("A", "lever")
+    assert basket_for("https://jobs.ashbyhq.com/a/1") == ("A", "ashby")
+    assert basket_for("https://www.naukri.com/x")[0] == "B"
+    assert basket_for("https://www.linkedin.com/jobs/view/1")[0] == "B"
+    assert basket_for("https://acme.wd1.myworkdayjobs.com/x") == ("B", "workday")
+
+
+def test_profile_missing_fields(tmp_path):
+    f = tmp_path / "profile.yaml"
+    f.write_text("person:\n  full_name: ''\n", encoding="utf-8")
+    with pytest.raises(ProfileError):
+        load_profile("x", f)
+
+
+def test_full_run(paths):
+    write_inbox(paths, "jobs", sample_jobs(), "batch1")
+    res = run("sample", scan=False, paths=paths, today=TODAY)
+    assert res.found == 5
+    assert res.blocked == 1          # ExampleSoft
+    assert res.new == 3              # duplicate merged, blocked dropped
+    t = Tracker(paths.tracker)
+    titles = {(r["company"], r["status"]) for r in t.rows["Jobs"]}
+    assert ("Gamma", "skipped") in titles
+    assert Path(res.digest_path).exists()
+    assert "Basket A" in Path(res.digest_path).read_text(encoding="utf-8")
+    assert not list(paths.inbox_dir("jobs").glob("*.json"))    # inbox emptied
+    assert (paths.data / "work" / "to_score.json").exists()
+
+
+def test_ai_scores_and_status_never_moves_back(paths):
+    write_inbox(paths, "jobs", sample_jobs(), "batch1")
+    run("sample", scan=False, paths=paths, today=TODAY)
+    t = Tracker(paths.tracker)
+    acme = next(r for r in t.rows["Jobs"] if r["company"] == "Acme AI")
+    beta = next(r for r in t.rows["Jobs"] if r["company"] == "Beta Labs")
+    write_inbox(paths, "scores", [{"key": acme["key"], "score": 4.6, "reason": "strong fit"},
+                                  {"url": beta["url"], "score": 3.1, "reason": "too junior"}], "s1")
+    write_inbox(paths, "applications", [{"key": acme["key"], "status": "applied", "notes": "submitted"}], "a1")
+    run("sample", scan=False, paths=paths, today=TODAY)
+    t = Tracker(paths.tracker)
+    rows = {r["company"]: r for r in t.rows["Jobs"]}
+    assert rows["Acme AI"]["status"] == "applied"
+    assert rows["Acme AI"]["score"] == 4.6
+    assert rows["Beta Labs"]["status"] == "skipped"
+    assert t.set_status(acme["key"], "shortlisted") and t.job_index()[acme["key"]]["status"] == "applied"
+    month = t.rows["Monthly summary"][0]
+    assert month["month"] == "2026-12" and month["applied"] == 1
+
+
+def test_people_warmup(paths):
+    write_inbox(paths, "companies", [{"name": "Acme AI", "funding": "Raised $40M, Nov 2026"}], "c1")
+    write_inbox(paths, "people", [{"name": "Priya S", "company": "Acme AI", "role": "hr",
+                                   "linkedin": "https://linkedin.com/in/priya-s", "why": "Talent lead"}], "p1")
+    res = run("sample", scan=False, paths=paths, today=TODAY)
+    assert res.people_added == 1 and res.companies_added == 1
+    t = Tracker(paths.tracker)
+    p = t.rows["People"][0]
+    assert p["stage"] == "found" and "Like" in p["next_action"]
+    assert due_today(t.rows["People"], date(2030, 1, 1))
+
+
+def test_nurture_steps():
+    action, due = next_step("connect", TODAY)
+    assert "connection" in action and due == "2026-12-26"
+    assert advance("found") == "warming"
+    assert advance("replied") == "replied"
+
+
+def test_monthly_report(paths):
+    from jobagent.digest import monthly_report
+    write_inbox(paths, "jobs", sample_jobs(), "batch1")
+    run("sample", scan=False, paths=paths, today=TODAY)
+    t = Tracker(paths.tracker)
+    text = monthly_report(t, "Asha Rao", TODAY.strftime("%Y-%m"))
+    assert "Monthly report" in text

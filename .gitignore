@@ -1,0 +1,29 @@
+# Personal data never goes to GitHub
+profiles/*
+!profiles/_template/
+!profiles/sample/
+data/
+reports/
+memory/*
+!memory/README.md
+
+# Installed engines (people install them with the setup steps)
+engine/
+
+# Research notes and downloaded videos
+research/links/*/video.mp4
+research/links/*/audio.wav
+
+# Secrets and Python cache
+.env
+*.env
+__pycache__/
+.pytest_cache/
+
+# Owner's own notes (not part of the generic agent)
+PLAN.md
+BUILD-PHASES.md
+CLAUDE.md
+research/
+*.docx
+*.pdf

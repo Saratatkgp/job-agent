@@ -1,0 +1,128 @@
+# Job Agent
+
+A free, open-source job-search agent that works for **any person and any job**: an AI architect,
+a fashion designer, a teacher. You fill in one profile. Every day it:
+
+1. **Finds** new jobs that match you (company career pages, Naukri, LinkedIn, Indeed, job-alert emails).
+2. **Scores** each job out of 5 and keeps the best ~10.
+3. **Prepares** a tailored CV and cover letter for each one, checked by a second "reviewer" AI so nothing is made up.
+4. **Applies** on simple company pages (Greenhouse, Lever, Ashby) - or gives you the link to apply yourself.
+5. **Finds people**: good companies (recently funded, high revenue, product-based) and their HR / hiring managers,
+   with draft comments and messages for a short LinkedIn warm-up.
+6. **Tracks everything** in an Excel sheet and writes a daily message plus a monthly report
+   ("this month: 180 found, 42 applied, 3 interviews").
+
+It is built on two great open-source projects (both MIT):
+[career-ops](https://github.com/career-ops-hq/career-ops) and
+[ai-job-search](https://github.com/ai-job-search-dev/ai-job-search).
+
+---
+
+## How it works
+
+```
+                    YOU (profile + CV, once)
+                             |
+                       BOSS (/job-agent)
+          +------------------+------------------+
+          |                  |                  |
+   Helper 1: Finder   Helper 2: Applier   Helper 3: People
+   career-ops scan    tailored CV +        companies + HR
+   Apify / Gmail      cover letter,        + warm-up drafts
+   scores jobs        fills forms
+          |                  |                  |
+          +------- Python pipeline (jobagent) --+
+                             |
+          Excel tracker  +  daily message  +  monthly report
+```
+
+- **Python pipeline** (`jobagent/`) does the steady work: collect, remove duplicates, sort, plan, write Excel.
+- **AI helpers** (`.claude/agents/*.md`) do the thinking: scoring, writing, research.
+  They talk to the pipeline only through JSON files in `data/<name>/inbox/`.
+- **Basket A** = Greenhouse / Lever / Ashby pages (the agent may apply). **Basket B** = everything else (you click).
+
+---
+
+## Setup (once, about 15 minutes)
+
+You need: **git**, **Python 3.10+**, **Node.js 22.19+**, and an AI coding assistant that can run commands on
+your computer - for example **Claude Code**, **OpenAI Codex CLI**, **Gemini CLI**, Cursor or Windsurf.
+(A plain chat window cannot run the pipeline; use the assistant's coding/agent mode.)
+
+```bash
+git clone https://github.com/<owner>/job-agent
+cd job-agent
+# Windows:
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+# Mac / Linux:
+bash scripts/setup.sh
+```
+
+Then open your AI assistant **in this folder** and say:
+
+> Read AGENTS.md and set me up. My name is `<name>`. My CV is at `<path>`.
+
+It will ask the questions in `QUESTIONNAIRE.md`, fill `profiles/<name>/profile.yaml`, and connect career-ops.
+You can also do it by hand:
+
+```bash
+python -m jobagent new-profile <name>     # makes profiles/<name>/ from the template
+# fill profiles/<name>/profile.yaml and write your CV as profiles/<name>/cv.md
+python -m jobagent check <name>           # says OK when ready
+python -m jobagent connect <name>         # sets up career-ops for you
+```
+
+## Every day
+
+Tell your assistant: **"Run my job search for `<name>`"** (Claude Code: `/job-agent run <name>`).
+Or run only the pipeline: `python -m jobagent run <name>`.
+
+You get:
+- `data/<name>/job-tracker.xlsx` - sheets: Jobs (with status), Companies, People, Daily log, Monthly summary
+- `reports/<name>/daily/<date>.md` - today's jobs, links, and who to warm up on LinkedIn
+
+Other commands:
+
+| Command | What it does |
+|---|---|
+| `python -m jobagent report <name> --month 2026-12` | Monthly report |
+| `python -m jobagent learn <name> "skip agency jobs"` | Teach the agent; all helpers read it |
+| `python -m jobagent run <name> --no-scan` | Rebuild the sheet and message without a new search |
+
+Edit the **status** column in Excel yourself (applied / interview / rejected / offer) - the agent never moves a status backwards.
+
+## Optional connections
+
+- **Apify** (free tier ~ $5/month credit) - Naukri, LinkedIn and Indeed job search. Connect the Apify MCP server to your assistant.
+- **Gmail** - reads job-alert emails and application replies. Connect your assistant's Gmail connector.
+- **Phone** - any assistant with a mobile app or scheduled tasks can read the daily message
+  (Claude Duet, ChatGPT tasks, etc.). Or email the daily message to yourself.
+
+## Rules the agent always follows
+
+1. **Never makes anything up.** Every CV line and form answer comes from your profile and CV.
+2. **Never automates LinkedIn, Naukri or Indeed** (no auto apply, like, comment, connect or message) - those
+   sites ban bots. It prepares everything; you click (about 10 minutes a day).
+3. **Auto-submit is off by default.** Only Basket A pages, only after you turn on `agent.auto_submit`,
+   at most 10 a day, and it stops at any CAPTCHA or login.
+4. **Your data stays on your computer.** `profiles/`, `data/`, `reports/` and `memory/` are git-ignored.
+
+## Folder layout
+
+```
+job-agent/
+  AGENTS.md            instructions for any AI assistant (start here)
+  QUESTIONNAIRE.md     the setup questions
+  jobagent/            Python pipeline
+  .claude/             Boss skill + 3 helper agents (plain Markdown, any assistant can read them)
+  profiles/_template/  copy for a new person;  profiles/sample/ = fake person for tests
+  scripts/             setup.ps1 / setup.sh
+  docs/BUILD-LOG.md    what is built and what is next
+  tests/               python -m pytest
+  engine/              career-ops + ai-job-search (installed by setup, not in git)
+  data/ reports/ memory/   your private files (not in git)
+```
+
+## License
+
+MIT. career-ops and ai-job-search keep their own MIT licenses.

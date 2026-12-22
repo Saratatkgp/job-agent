@@ -1,0 +1,68 @@
+# Job Agent profile. One folder per person: profiles/<name>/profile.yaml
+# Filled from QUESTIONNAIRE.md. Copy this folder, rename it, fill it in.
+# Put the CV file in the same folder (cv.pdf or cv.docx).
+
+person:
+  full_name: ""
+  email: ""
+  phone: ""
+  city: ""
+  country: ""
+  linkedin: ""
+  portfolio: ""          # Behance / GitHub / website
+  current_title: ""
+  current_company: ""
+  years_experience: 0
+  cv_file: "cv.pdf"
+
+targets:
+  job_titles: []          # e.g. ["AI Architect", "Head of AI"]
+  levels: []              # junior / mid / senior / lead / director / head
+  locations: []           # cities or countries, e.g. ["Bengaluru", "Remote", "Dubai"]
+  remote: "any"           # remote / hybrid / onsite / any
+  min_salary: ""          # e.g. "45 LPA" or "$150k"
+  current_salary: ""
+  notice_period_days: 0
+  needs_visa_for: []      # countries where sponsorship is needed
+  open_to_relocate: false
+
+skills:
+  key_skills: []          # top 10 skills
+  skill_years: {}         # e.g. {"Python": 8, "LLM systems": 3}
+  education: ""
+  certifications: []
+  languages: []
+
+companies:
+  types: []               # product / startup / recently-funded / big-brand / high-revenue / ai-first / luxury / d2c / export-house
+  sizes: []               # "<50", "50-500", "500-5000", "5000+"
+  industries_love: []
+  industries_avoid: []
+  dream_companies: []
+  never_apply: []         # blacklist
+  hr_countries: []        # e.g. ["India", "USA", "UK", "UAE"]
+
+story:
+  achievements: []        # with numbers
+  differentiator: ""
+  pitchable_work: []      # automations / products / collections you could pitch
+  writing_style: "friendly"   # formal / friendly / short
+  writing_sample: ""
+  do_not_mention: []
+
+form_answers:             # fixed answers for application forms (never guessed by AI)
+  work_authorization: {}  # e.g. {"India": "citizen", "USA": "needs sponsorship"}
+  willing_to_travel: ""
+  gender: "prefer not to say"
+  disability: "prefer not to say"
+  veteran: "prefer not to say"
+  how_did_you_hear: "Company careers page"
+  extra: {}               # any question -> fixed answer
+
+agent:
+  max_applications_per_day: 10
+  min_score: 4.0          # out of 5
+  auto_submit: false      # true only after 2 weeks of check-first
+  people_per_day: 5
+  digest_channel: "file"  # file / email / telegram
+  run_time: "08:00"
