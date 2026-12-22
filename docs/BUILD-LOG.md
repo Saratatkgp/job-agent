@@ -12,4 +12,5 @@
 | 8 | Auto-submit on Basket A (opt-in, after 2 weeks of check-first) | Next |
 
 ## Notes
-- 22 Dec 2026: Phase 1 + 2 built and tested (7 tests pass). career-ops needs Node 22.19+.
+- 22 Dec 2026: Phase 1 + 2 built and tested. career-ops needs Node 22.19+.
+- 22 Dec 2026: first live career-ops scan: ~21,800 postings checked, 88 passed the profile filters (only "added" rows are imported).

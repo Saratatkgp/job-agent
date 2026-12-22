@@ -115,3 +115,16 @@ def test_monthly_report(paths):
     t = Tracker(paths.tracker)
     text = monthly_report(t, "Asha Rao", TODAY.strftime("%Y-%m"))
     assert "Monthly report" in text
+
+
+def test_careerops_history_only_added(paths):
+    from jobagent.sources.careerops import new_jobs_from_history
+    hist = paths.careerops_data / "data"
+    hist.mkdir(parents=True, exist_ok=True)
+    head = "url\tfirst_seen\tportal\ttitle\tcompany\tstatus\tlocation\tfingerprint\tposted_at"
+    rows = ["https://jobs.lever.co/a/1\t2026-12-22\tlever\tAI Architect\tA\tadded\tRemote\tx\t2026-12-20",
+            "https://jobs.lever.co/a/2\t2026-12-22\tlever\tCook\tA\tskipped_title\tRemote\tx\t"]
+    (hist / "scan-history.tsv").write_text("\n".join([head] + rows), encoding="utf-8")
+    jobs = new_jobs_from_history(paths)
+    assert [j.title for j in jobs] == ["AI Architect"] and jobs[0].posted == "2026-12-20"
+    assert new_jobs_from_history(paths) == []        # nothing new on the next run
