@@ -27,3 +27,6 @@ CLAUDE.md
 research/
 *.docx
 *.pdf
+
+# videos + voice recordings (personal, large)
+video/
