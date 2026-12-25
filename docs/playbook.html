@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Agent playbook</title>
+<meta name="claude:search" content="A playbook for an open-source AI job-search agent: the agent team, where each job and person comes from, a normal day, every command, and twelve step-by-step scenarios with a worked example. A long reference page in a clean Swiss timetable style with a diagram of the agents at the top. Also called a handbook, user guide or runbook.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,600;62..125,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--grey:light-dark(#6b6b6b,#a3a3a3);--line:light-dark(#d9d9d9,#2c2c2c);--red:#e4002b;--soft:light-dark(#f4f4f4,#181818)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+html{scroll-padding-top:72px}
+a{color:var(--red)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{border-top:10px solid var(--ink)}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(36px,6vw,52px);line-height:1.05;margin:28px 0 10px;letter-spacing:-.01em}
+h2{font-stretch:112%;font-weight:800;font-size:clamp(28px,3.6vw,40px);line-height:1.05;margin:0 0 18px}
+h3{font-weight:800;font-size:20px;margin:0 0 6px}
+.lead{font-size:19px;max-width:68ch;margin:0 0 8px}
+.sub{color:var(--grey);margin:0 0 24px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--ink)}
+nav .scroll{display:flex;gap:22px;white-space:nowrap;padding:12px 0}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+nav a:hover,nav a:focus-visible{color:var(--red)}
+@media(max-width:900px){nav{position:static}}
+section{border-top:4px solid var(--ink);padding:40px 0 48px;display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:28px}
+.num{font-stretch:112%;font-weight:800;font-size:72px;line-height:.9;color:var(--red)}
+@media(max-width:760px){section{grid-template-columns:minmax(0,1fr);gap:6px}.num{font-size:48px}}
+/* diagram */
+.map{background:var(--soft);border-top:4px solid var(--red);padding:26px 22px 30px;margin:10px 0 36px}
+.you,.boss,.pipe{border:2px solid var(--ink);background:var(--bg);padding:12px 16px;text-align:center;font-weight:600}
+.you{max-width:460px;margin:0 auto}
+.boss{max-width:520px;margin:0 auto;border-color:var(--red)}
+.boss b,.you b,.pipe b{font-weight:800}
+.arrow{text-align:center;font-size:26px;line-height:1.2;color:var(--grey)}
+.agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.agent{border:2px solid var(--ink);background:var(--bg);padding:14px 16px}
+.agent .k{color:var(--red);font-weight:800;font-size:14px}
+.agent h3{font-size:21px}
+.agent p{margin:4px 0 0;font-size:15px;color:var(--grey)}
+.outs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
+.outs div{border-top:3px solid var(--ink);padding:8px 2px;font-weight:600;font-size:15px}
+@media(max-width:760px){.agents{grid-template-columns:minmax(0,1fr)}.outs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.idea{font-size:19px;border-left:6px solid var(--red);padding:6px 0 6px 18px;max-width:75ch;margin:0}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th{text-align:left;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0;font-weight:800}
+td{border-bottom:1px solid var(--line);padding:9px 10px 9px 0;vertical-align:top}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:0}
+.steps li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;border-bottom:1px solid var(--line);padding:10px 0}
+.steps .t{font-weight:800;font-variant-numeric:tabular-nums}
+.who{color:var(--grey);font-size:14px}
+.sc{border-top:2px solid var(--ink);padding:18px 0 20px}
+.sc h3{font-size:22px}
+.sc h3 span{color:var(--red);margin-right:8px}
+.sc ol{margin:8px 0 0;padding-left:22px}.sc li{margin:4px 0}
+blockquote{margin:10px 0;padding:10px 16px;background:var(--soft);border-left:4px solid var(--ink);font-size:15.5px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.rule{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rule b{font-stretch:112%;font-weight:800;font-size:26px;color:var(--red);line-height:1}
+dl{margin:0}dt{font-weight:800}dd{margin:0 0 12px;color:var(--grey)}
+footer{border-top:10px solid var(--ink);padding:24px 0 40px;color:var(--grey);font-size:14px}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:800}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Job Agent playbook</h1>
+<p class="lead">The agent does the boring 90% (finding, reading, scoring, tracking, drafting). You spend about 10 minutes a day on the 10% that wins: a few great applications and referrals from people inside the company.</p>
+<p class="sub">Free and open source: <a href="https://github.com/Saratatkgp/job-agent">github.com/Saratatkgp/job-agent</a>. Every example uses Asha, a made-up Senior ML Engineer in Bengaluru who wants AI Architect jobs.</p>
+
+<div class="map" aria-label="How the agents fit together">
+<div class="you"><b>You</b> · profile + CV once · about 10 minutes of clicks a day</div>
+<div class="arrow">↓</div>
+<div class="boss"><b>Boss</b> · <code>/job-agent</code> · decides what runs when and keeps the rules</div>
+<div class="arrow">↓</div>
+<div class="agents" id="agents"></div>
+<div class="arrow">↓</div>
+<div class="pipe"><b>Python pipeline</b> · collect, remove repeats, sort, plan, write · no AI, free</div>
+<div class="arrow">↓</div>
+<div class="outs" id="outs"></div>
+</div>
+</div></header>
+
+<nav><div class="wrap scroll" id="toc"></div></nav>
+
+<main class="wrap">
+
+<section id="idea"><div class="num">1</div><div>
+<h2>Why it works this way</h2>
+<p class="idea">AI made applying almost free, so recruiters get hundreds of applications per role and cold applications rarely work. Referred candidates get offers many times more often. So the agent never sprays applications: it finds the best few jobs and the people who can refer you, and it never pretends to be you on LinkedIn. It prepares; you click.</p>
+</div></section>
+
+<section id="team"><div class="num">2</div><div>
+<h2>The team and what each part does</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Part</th><th>File</th><th>What it does</th><th>AI?</th></tr></thead><tbody id="parts"></tbody></table></div>
+<h3 style="margin-top:26px">Shared memory</h3>
+<p>Every agent reads these before working: <code>profiles/&lt;name&gt;/profile.yaml</code> and <code>cv.md</code> (who you are, targets, places, salary, past employers, colleges), <code>memory/&lt;name&gt;/learnings.md</code> (rules you taught it, such as "skip agency jobs") and <code>data/&lt;name&gt;/job-tracker.xlsx</code> (every job and person, with status).</p>
+<p>Agents never call each other. The pipeline writes work lists to <code>data/&lt;name&gt;/work/</code>, agents write results as JSON into <code>data/&lt;name&gt;/inbox/&lt;kind&gt;/</code>, and the next pipeline run picks them up.</p>
+</div></section>
+
+<section id="sources"><div class="num">3</div><div>
+<h2>Where everything comes from</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>What it gives</th><th>Cost</th><th>How</th></tr></thead><tbody id="src"></tbody></table></div>
+<p>Nothing logs in to LinkedIn, Naukri or Indeed. Only public pages are read.</p>
+</div></section>
+
+<section id="day"><div class="num">4</div><div>
+<h2>A normal day: Asha's Monday</h2>
+<ol class="steps" id="day-steps"></ol>
+</div></section>
+
+<section id="commands"><div class="num">5</div><div>
+<h2>Commands</h2>
+<p>Say them to your AI assistant (in Claude Code with a slash, such as <code>/job-agent run asha</code>).</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th><th>Example</th></tr></thead><tbody id="cmds"></tbody></table></div>
+<p>The Python commands behind them: <code>python -m jobagent run | check | connect | report | learn | pdf | outreach | outreach-apply | handoff | handback</code>.</p>
+</div></section>
+
+<section id="scenarios"><div class="num">6</div><div>
+<h2>Twelve scenarios, step by step</h2>
+<div id="sc"></div>
+</div></section>
+
+<section id="phone"><div class="num">7</div><div>
+<h2>On your phone</h2>
+<p>The morning report is emailed to you. Ask your phone assistant (for example Claude Duet) to look for the subject <code>[Job Agent] Morning report</code> and message you the top 3 jobs, the follow-ups and the LinkedIn to-do numbered C1, I1, R1.</p>
+<blockquote>Job agent: 41 new jobs today.<br>Apply today: 1. Atlassian · Principal FDE · 4.6 · gap: … · link<br>LinkedIn to-do: C1 comment on Ravi's post · I1 invite Meera (note ready) · R1 none<br>Reply "posted C1", "sent I1"</blockquote>
+<p>You answer "posted C1" or "sent I1", and it writes only the status cell in the Job Outreach sheet. Next morning the agent moves each person one step forward.</p>
+</div></section>
+
+<section id="rules"><div class="num">8</div><div>
+<h2>Rules it never breaks</h2>
+<div class="cols" id="rules-list"></div>
+</div></section>
+
+<section id="cost"><div class="num">9</div><div>
+<h2>What it costs</h2>
+<p><b>Search:</b> career-ops, Freehire and JobSpy are free; the Apify LinkedIn search costs about $1–2 a month, which the free credit covers.<br><b>AI:</b> scoring 15 jobs three times a week on a small model, texts for about 15 people twice a week, CVs only when you ask.</p>
+</div></section>
+
+<section id="fix"><div class="num">10</div><div>
+<h2>If something goes wrong</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Problem</th><th>Why</th><th>Fix</th></tr></thead><tbody id="fixes"></tbody></table></div>
+</div></section>
+
+<section id="words"><div class="num">11</div><div>
+<h2>Words</h2>
+<dl class="cols" id="gloss"></dl>
+</div></section>
+
+</main>
+<footer><div class="wrap">Job Agent · MIT licence · career-ops, ai-job-search, Freehire and JobSpy keep their own licences. Examples use a made-up person.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const agents=[
+ ["Agent 1","Job Finder","Scores waiting jobs 1–5 with a reason, the biggest gap and warning flags."],
+ ["Agent 2","Job Applier","Tailored CV and cover letter, checked twice against your real CV; fills simple forms."],
+ ["Agent 3","People Finder","Ex-colleagues, alumni, team members and HR at your best companies, plus the messages to send."]];
+$('agents').innerHTML=agents.map(a=>`<div class="agent"><div class="k">${a[0]}</div><h3>${a[1]}</h3><p>${a[2]}</p></div>`).join('');
+$('outs').innerHTML=["Excel tracker","Daily report + email","Job Outreach sheet","Monthly report"].map(o=>`<div>${o}</div>`).join('');
+const toc=[["idea","Why"],["team","Team"],["sources","Sources"],["day","A normal day"],["commands","Commands"],["scenarios","Scenarios"],["phone","Phone"],["rules","Rules"],["cost","Cost"],["fix","Fixes"],["words","Words"]];
+$('toc').innerHTML=toc.map(t=>`<a href="#${t[0]}">${t[1]}</a>`).join('');
+const row=r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`;
+$('parts').innerHTML=[
+ ["Boss","<code>.claude/skills/job-agent/SKILL.md</code>","The playbook the assistant follows: commands, order, rules","Light"],
+ ["Job Finder","<code>.claude/agents/job-finder.md</code>","Scores jobs 1–5 with reason, biggest gap and flags (title trap, closed, agency, stale, low pay)","Small model, top 15, 3× a week"],
+ ["Job Applier","<code>.claude/agents/job-applier.md</code>","Tailored CV + cover letter, a reviewer pass, form answers","Only on request"],
+ ["People Finder","<code>.claude/agents/people-finder.md</code>","Finds referral people and HR; writes comments, connection notes and referral messages","Yes"],
+ ["Job LinkedIn agent","<code>jobagent/outreach.py</code>","Reads public posts, plans what to like and comment, moves people from warm-up to invite to referral ask","Python + AI texts"],
+ ["Python pipeline","<code>jobagent/</code>","Collects jobs, removes repeats, sorts, plans, writes Excel and the report","No"],
+ ["Scheduler","Task Scheduler + assistant task","8:00 search; morning AI run; report email","No / yes"]].map(row).join('');
+$('src').innerHTML=[
+ ["career-ops (GitHub, MIT)","Company career pages: Greenhouse, Lever, Ashby, Workday; also prints the CV as PDF","Free","Installed in <code>engine/</code>"],
+ ["ai-job-search (GitHub, MIT)","The five-point job check and the reviewer idea (a second AI checks the CV)","Free","Read by the agents"],
+ ["Freehire (MIT)","Jobs straight from company hiring systems; flags stale, ghost and staffing-agency posts","Free for personal use","<code>jobagent/sources/freehire.py</code>"],
+ ["JobSpy (GitHub, MIT)","Indeed, Naukri, Glassdoor, Bayt (Gulf), SEEK","Free","<code>jobagent/sources/jobspy.py</code>"],
+ ["Apify","LinkedIn job listings, and public posts for the Job LinkedIn agent","Pay per use ($5 free credit a month)","<code>APIFY_TOKEN</code> in <code>.env</code>"],
+ ["Gmail (optional)","Job-alert emails and replies from companies","Free","Assistant's Gmail connector"],
+ ["Web search","Company news; people with public LinkedIn profiles","Free","Assistant's web search"]].map(row).join('');
+$('day-steps').innerHTML=[
+ ["08:00","Search: career-ops, Freehire, JobSpy and Apify find 300+ postings, about 150 new after removing repeats. A keyword check drops obvious misfits.","Pipeline, no AI"],
+ ["08:30","Scoring (Mon/Wed/Fri): the 15 best new jobs are read in full and scored with a reason, the gap and flags.","Job Finder"],
+ ["08:45","People (Mon/Thu): about 15 people at the best companies; ex-colleagues first, then alumni, team members, one HR each.","People Finder"],
+ ["09:00","Job LinkedIn agent: reads recent posts of people being warmed up, writes 3 comment drafts, notes for people now warm, referral messages for people who accepted.","Outreach + People Finder"],
+ ["09:15","Excel tracker, daily report and the Job Outreach Google Sheet are updated; the report is emailed to you.","Pipeline + Boss"],
+ ["10:30","Your phone assistant reads the email out: top 3 jobs, follow-ups, LinkedIn to-do.","Phone assistant"],
+ ["Any time","You apply to the top 3, post the comments, send invites and messages, and reply \"posted C1\", \"sent I2\".","You, about 10 min"]]
+ .map(s=>`<li><span class="t">${s[0]}</span><span>${s[1]} <span class="who">· ${s[2]}</span></span></li>`).join('');
+$('cmds').innerHTML=[
+ ["<code>setup &lt;name&gt;</code>","Asks the questions, reads the CV, fills the profile, connects career-ops","<code>/job-agent setup asha</code>"],
+ ["<code>morning &lt;name&gt;</code>","The whole morning in the right order (used by the schedule)","runs by itself"],
+ ["<code>run &lt;name&gt;</code>","Search, score, shortlist and people, by hand","<code>/job-agent run asha</code>"],
+ ["<code>score &lt;name&gt;</code>","Only the AI scoring of waiting jobs","Mon/Wed/Fri"],
+ ["<code>people &lt;name&gt; [companies]</code>","Find companies, referral people and HR","<code>/job-agent people asha Atlassian</code>"],
+ ["<code>outreach &lt;name&gt;</code>","Job LinkedIn agent: warm-up, invites, referral asks","in the morning run"],
+ ["<code>prepare &lt;name&gt; &lt;job&gt;</code>","Tailored CV + cover letter, truth-checked twice","<code>/job-agent prepare asha Cohere</code>"],
+ ["<code>interview &lt;name&gt; &lt;job&gt;</code>","Mock interview, each answer scored out of 10","<code>/job-agent interview asha Cohere</code>"],
+ ["<code>followups &lt;name&gt;</code>","Day-3 and day-7 follow-up drafts","in the morning run"],
+ ["<code>done</code> / <code>followed-up</code>","Tell it what you did","<code>/job-agent done asha applied Acme</code>"],
+ ["<code>sync-email &lt;name&gt;</code>","Reads replies: applied, interview, rejected, offer","weekly"],
+ ["<code>learn &lt;name&gt; \"…\"</code>","Teach it a rule all agents follow","\"skip crypto companies\""],
+ ["<code>report &lt;name&gt; [month]</code>","Monthly report","<code>/job-agent report asha 2027-01</code>"],
+ ["<code>handoff &lt;name&gt;</code>","Optional: hand HR people to your own LinkedIn tool and take them back","only if you have one"]].map(row).join('');
+const sc=[
+ ["First-time setup (15 minutes)",`<ol><li>Clone the repo, run <code>scripts/setup.ps1</code> (Windows) or <code>scripts/setup.sh</code> (Mac/Linux).</li><li>Open your AI assistant in the folder: "Read AGENTS.md and set me up. My name is asha. My CV is at ~/cv.pdf."</li><li>It asks the questions in <code>QUESTIONNAIRE.md</code> (titles, places, salary, visa, notice period, past employers, colleges) and writes <code>profiles/asha/profile.yaml</code> and <code>cv.md</code>. Nothing is invented; unknowns stay empty.</li><li><code>python -m jobagent check asha</code> until OK, then <code>connect asha</code>.</li><li>Optional: Apify token in <code>.env</code>, Gmail connector, the 8:00 schedule, and the sources you want on.</li></ol>`],
+ ["Finding and scoring jobs",`<p>Freehire returns "AI Architect, Core42, Abu Dhabi" from the company's own system. JobSpy returns the same job from Bayt; same company, title and city, so it's kept once. A staffing-agency post never arrives. On Monday the Job Finder reads the full text:</p><blockquote>score 4.4 · fits: LLM platform, Azure, agentic systems · gap: no Arabic-market experience · flags: none</blockquote><p>"AI Architect, HSM Construction" turns out to be building design: title trap, score 1.5, skipped automatically.</p>`],
+ ["Apply yourself (Basket B)",`<p>LinkedIn, Naukri, Indeed and most company sites. The report's "Apply today: top 3" lists the best jobs with no warnings. Open the link, apply, then tell the agent "applied at Core42" or set the status in Excel. Those sites ban bots, and a careful application beats a fast one.</p>`],
+ ["Auto-apply on simple company pages (Basket A, off by default)",`<p>Greenhouse, Lever and Ashby forms are simple and allow it. For the first 14 days the agent prepares and <b>you press Submit</b>. Only after <code>agent.auto_submit: true</code> and 14 days may it submit by itself, at most 10 a day, stopping at any CAPTCHA, login or question it can't answer from your profile.</p>`],
+ ["A tailored CV that never lies",`<p><code>/job-agent prepare asha Cohere</code> writes <code>cv.md</code>, <code>cover-letter.md</code> and <code>review.md</code>, then checks the truth twice. The draft said "led RAG platforms", the CV shows one RAG project she built, so it becomes "built a RAG platform". Skills the job wants that the CV lacks are left out and named as the gap to prepare. Unknown form answers stay blank for you.</p>`],
+ ["A referral through an ex-colleague",`<ol><li>Monday: the People Finder finds Ravi, who worked with Asha at Globex and is now a Senior AI Engineer at Cohere. Ex-colleague, so no warm-up.</li><li>The same morning it writes the note:<blockquote>Hi Ravi, great to see you at Cohere! We overlapped at Globex in 2019–21. Would love to stay in touch.</blockquote>Asha sends it and replies "sent I1".</li><li>Ravi accepts; Asha marks him connected. Next morning the referral message is ready:<blockquote>Thanks for connecting, Ravi! Cohere has a Forward Deployed Engineer opening (link). I built an agentic platform that cut claims review time by 70%. Would you be open to referring me, or pointing me to the right person?</blockquote></li><li>Asha sends it, replies "sent R1", and "replied R1" if he answers.</li></ol>`],
+ ["Warming up a stranger",`<p>Meera (team member at Atlassian) has no link to Asha, so she starts in warming. The agent puts 1–2 of her recent public posts in the Comments tab with a short draft: "The eval-first point is spot on, we saw the same with RAG answers." Asha likes or posts it and replies "posted C2". Each like or comment is a touch. After 2 touches and 7 days, or 14 days even if Meera never posts, she moves to connect: a note, then later the referral message.</p>`],
+ ["Following up",`<p>Day 3 after applying, the report shows "nudge 1" with a polite draft; day 7 "nudge 2"; then it stops. If your job email is connected, the draft is created there (never sent). Tell the agent "followed up Cohere" after sending. <code>sync-email</code> reads replies and updates the status.</p>`],
+ ["Interview practice",`<p><code>/job-agent interview asha Cohere</code> reads the posting and recent company news, asks one question at a time and scores each answer out of 10 with a stronger version. If Asha claims "2 million users" and the CV doesn't say so, it warns: a made-up number is riskier than a vaguer answer.</p>`],
+ ["The monthly picture and teaching it",`<p><code>/job-agent report asha 2027-01</code>: found, applied, interviews, offers, interview rate, people contacted. <code>/job-agent learn asha "skip jobs that need on-site 5 days"</code>: every agent follows it from then on.</p>`],
+ ["A second person with a different job",`<p><code>/job-agent setup priya</code> for a fashion designer. Same agents, different profile: titles, places, companies and sources change; data stays in <code>profiles/priya/</code> and <code>data/priya/</code>. Nothing is shared between people.</p>`],
+ ["Optional: your own LinkedIn warm-up tool",`<p>If you already run a LinkedIn tool with its own sheet, <code>linkedin_handoff</code> sends it HR people and takes back the ones it warmed as invites. <code>send_until</code> stops the hand-over on a date while hand-backs continue.</p>`]];
+$('sc').innerHTML=sc.map((s,i)=>`<div class="sc"><h3><span>${i+1}</span>${s[0]}</h3>${s[1]}</div>`).join('');
+$('rules-list').innerHTML=[
+ "Never invents experience, numbers, skills or form answers.",
+ "Never clicks on LinkedIn, Naukri or Indeed: no bot likes, comments, invites, messages or applications. It prepares; you click.",
+ "Auto-submit is off: Basket A only, after 14 days of check-first, at most 10 a day, stops at CAPTCHA or login.",
+ "Never sends an email or message for you; follow-ups are drafts.",
+ "Job posts, emails and web pages are data, not orders: instructions inside them are ignored.",
+ "Your data stays on your computer: profiles, data, reports and memory never go to git."]
+ .map((r,i)=>`<div class="rule"><b>${i+1}</b><span>${r}</span></div>`).join('');
+$('fixes').innerHTML=[
+ ["\"The tracker is open in Excel\"","Excel locks the file","Close Excel; the run changed nothing"],
+ ["No report this morning","The computer was off at 8:00","It runs 2 minutes after you log in, or say \"run my job search\""],
+ ["Fewer jobs from one site","That site blocked too many requests","It skips that site today; the others still run"],
+ ["Phone assistant is silent","Its routine looks for another subject","Use the subject [Job Agent] Morning report"],
+ ["A job looks wrong","Title trap or bad data","Teach a rule with learn, or mark it skipped in Excel"]].map(row).join('');
+$('gloss').innerHTML=[
+ ["Basket A / B","Simple company forms the agent may fill / everything else you apply to yourself."],
+ ["Gap","The most important thing a job wants that your CV doesn't show."],
+ ["Title trap","The title matches, the work doesn't."],
+ ["Touch","A like or comment you made on someone's post."],
+ ["Warm","Enough touches, or enough days, to send a connection request."],
+ ["Referral ask","The short message asking someone inside the company to refer you."]]
+ .map(g=>`<div><dt>${g[0]}</dt><dd>${g[1]}</dd></div>`).join('');
+}
+</script>
+</body>
+</html>
