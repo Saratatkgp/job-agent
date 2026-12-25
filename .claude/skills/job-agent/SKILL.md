@@ -59,6 +59,31 @@ Ask which person if it is not clear (`ls profiles/`, ignore `_template` and `sam
 Dispatch **people-finder** (all parts) for the shortlisted companies, or the companies named.
 Then `python -m jobagent run <name> --no-scan`. It only drafts; the person sends everything.
 
+### `/job-agent handoff <name>` - hand HR people to a LinkedIn warm-up tool (optional)
+Only when `agent.linkedin_handoff.enabled` is true in the profile. In this order: 3 (on people days), 1, 2.
+1. **Take back warm and cold people.** With the Google Sheets connector, read the hand-over tab (`sheet_id`,
+   `tab`; columns A-L: added_on, name, company, role, linkedin, country, why, job_link, status, status_date,
+   person_id, note). For each row with status `warm` or `cold`, draft a LinkedIn connection note under 300
+   characters that never mentions job hunting and makes no job ask:
+   - `warm` (we liked/commented on their posts): refer to something real they posted or the company's news;
+   - `cold` (they rarely post): refer to the company's real news or their team, from `why` / public sources.
+   Write `data/<name>/work/handback.json` as `[{"linkedin", "status", "note"}]` and run
+   `python -m jobagent handback <name> data/<name>/work/handback.json`: they become invites spread at
+   `invites_per_day` a day, listed under "Invites to send today" in the morning report. Then set each of those
+   rows' status to `taken` in the sheet. Change no other cell. Run `python -m jobagent run <name> --no-scan` so
+   today's report includes the invites. The person sends every invite, then sets the
+   person's stage to `invited` in the Excel People tab.
+2. **Send today's new people.** Run `python -m jobagent handoff <name>`. If `values` is not empty, append
+   them to the tab with the Sheets connector (append only, never edit or delete other rows; with
+   `priority_column` on, each row also carries column M "priority": top / standard), then run
+   `python -m jobagent handoff <name> --done <keys joined by commas>`.
+3. **New people on people days.** On the days in `agent.linkedin_handoff.people_days`, before part 2, dispatch
+   **people-finder** (Part 2 only) for about `per_day` new people who hire (hr / recruiter / hiring-manager, each
+   with a LinkedIn link, at most 2 per company) at the best-scoring companies that have no people yet, then run
+   `python -m jobagent run <name> --no-scan` so they reach the tracker.
+People with status `warming` belong to the warm-up tool: do not draft likes or comments for them yourself.
+Nobody but the person clicks on LinkedIn.
+
 ### `/job-agent prepare <name> <company or job link>` - one tailored CV on request
 Saves tokens: the daily run can skip CV writing, and the person asks only for jobs they care about.
 Find the job in the tracker (or add it from the link to `inbox/jobs/` and run `--no-scan`), then do

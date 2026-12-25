@@ -7,6 +7,9 @@
   python -m jobagent report NAME [--month YYYY-MM]   monthly report
   python -m jobagent learn NAME "text"       teach the agent something
   python -m jobagent pdf NAME FOLDER         make PDFs from cv.md / cover-letter.md in an application folder
+  python -m jobagent handoff NAME [--done KEYS]   today's HR people for a LinkedIn warm-up tool (JSON);
+                                             --done key1,key2 marks them handed over
+  python -m jobagent handback NAME FILE       people handed back warm/cold ([{linkedin,status,note}]) become invites
 """
 
 from __future__ import annotations
@@ -97,6 +100,56 @@ def cmd_learn(name: str, text: str) -> int:
     return 0
 
 
+def cmd_handback(name: str, file: str) -> int:
+    import json
+    from . import handoff
+    p = Paths(name)
+    profile = load_profile(name, p.profile_file)
+    try:
+        with open(p.tracker, "r+b"):
+            pass
+    except PermissionError:
+        print(f"The tracker is open in Excel. Close {p.tracker.name} and run again.")
+        return 1
+    tracker = Tracker(p.tracker)
+    items = json.loads(open(file, encoding="utf-8").read())
+    done = handoff.take_back(tracker, items, per_day=handoff.settings(profile)["invites_per_day"])
+    tracker.save()
+    for x in done:
+        print(f"{x['name']} ({x['company']}): invite on {x['next_action_date']}")
+    print(f"Taken back {len(done)} people as invites.")
+    return 0
+
+
+def cmd_handoff(name: str, done: str | None) -> int:
+    import json
+    from . import handoff
+    p = Paths(name)
+    profile = load_profile(name, p.profile_file)
+    cfg = handoff.settings(profile)
+    if not cfg["enabled"]:
+        print(json.dumps({"enabled": False, "rows": []}))
+        return 0
+    tracker = Tracker(p.tracker)
+    if done:
+        try:
+            with open(p.tracker, "r+b"):
+                pass
+        except PermissionError:
+            print(f"The tracker is open in Excel. Close {p.tracker.name} and run again.")
+            return 1
+        n = handoff.mark(tracker, [k.strip() for k in done.split(",") if k.strip()])
+        tracker.save()
+        print(f"Marked {n} people as handed over.")
+        return 0
+    rows = handoff.pick(tracker, profile)
+    print(json.dumps({"enabled": True, "sheet_id": cfg["sheet_id"], "tab": cfg["tab"],
+                      "keys": [r["key"] for r in rows],
+                      "values": [handoff.sheet_row(r, cfg["priority_column"]) for r in rows]},
+                     ensure_ascii=False, indent=1))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -109,7 +162,13 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("report"); s.add_argument("name"); s.add_argument("--month")
     s = sub.add_parser("pdf"); s.add_argument("name"); s.add_argument("folder")
     s = sub.add_parser("learn"); s.add_argument("name"); s.add_argument("text")
+    s = sub.add_parser("handoff"); s.add_argument("name"); s.add_argument("--done")
+    s = sub.add_parser("handback"); s.add_argument("name"); s.add_argument("file")
     a = ap.parse_args(argv)
+    if a.cmd == "handoff":
+        return cmd_handoff(a.name, a.done)
+    if a.cmd == "handback":
+        return cmd_handback(a.name, a.file)
     if a.cmd == "new-profile":
         return cmd_new_profile(a.name)
     if a.cmd == "check":

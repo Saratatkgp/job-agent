@@ -67,6 +67,15 @@ agent:
   people_per_day: 5
   digest_channel: "file"  # file / email / telegram
   run_time: "08:00"
+  linkedin_handoff:        # optional: hand HR people to your own LinkedIn warm-up tool
+    enabled: false
+    sheet_id: ""            # that tool's Google Sheet ID
+    tab: "Job HRs"
+    per_day: 5              # most people handed over in one day
+    people_days: []         # e.g. ["Mon", "Thu"]: days the morning run looks for new HR people
+    priority_column: false  # also write column M "priority" (top/standard)
+    top_score: 4.3
+    invites_per_day: 5
   apify:                  # Naukri / LinkedIn / Indeed search (needs APIFY_TOKEN in .env)
     enabled: true
     per_search: 10        # jobs per search; ~$0.0004 each on Apify's free tier

@@ -203,6 +203,13 @@ def run(profile_name: str, scan: bool = True, paths: Paths | None = None,
         today: date | None = None, fetch: bool = True) -> RunResult:
     paths = (paths or Paths(profile_name)).ensure()
     profile = load_profile(profile_name, paths.profile_file)
+    if paths.tracker.exists():                 # Excel locks the file while it is open
+        try:
+            with open(paths.tracker, "r+b"):
+                pass
+        except PermissionError:
+            raise SystemExit(f"The tracker is open in Excel. Close {paths.tracker.name} and run again "
+                             "(nothing was changed).")
     tracker = Tracker(paths.tracker)
     res = RunResult()
 

@@ -40,6 +40,14 @@ def daily_message(tracker: Tracker, profile_name: str, full_name: str,
     out.append(f"## Basket B - you apply, one click each ({len(b)})")
     out += [_job_line(i, r) for i, r in enumerate(b, 1)] or ["- none today"]
     out.append("")
+    invites = [p for p in people if p.get("stage") == "invite"]
+    people = [p for p in people if p.get("stage") != "invite"]
+    if invites:
+        out.append(f"## Invites to send today ({len(invites)}) - connection request with the note, then set stage to \"invited\" in Excel")
+        for p in invites:
+            out.append(f"- **{p['name']}**, {p.get('role', '')} at {p['company']} -> {p.get('linkedin', '')}")
+            out.append(f"  - Note: \"{p.get('draft', '')}\"")
+        out.append("")
     out.append(f"## People to warm up today ({len(people)}) - you click on LinkedIn")
     if people:
         for p in people:

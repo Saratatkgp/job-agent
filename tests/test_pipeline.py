@@ -189,3 +189,65 @@ def test_ai_scoring_is_capped(paths):
     run("sample", scan=False, paths=paths, today=TODAY, fetch=False)
     to_score = _json.loads((paths.data / "work" / "to_score.json").read_text(encoding="utf-8"))
     assert len(to_score) <= 1
+
+
+def test_apify_nested_fields_become_plain_text():
+    from jobagent.sources.apify import to_job
+    item = {"title": "AI Architect", "company": {"id": 1, "name": "Synechron", "logoUrl": "x"},
+            "jdURL": "/job-listings-ai-architect-1", "location": {"city": "London", "countryName": "United Kingdom"},
+            "salary": {"currency": "INR", "minimum": 1, "maximum": 2, "label": "1-2 Lacs"},
+            "createdDate": 1797940547049, "description": {"full": "<p>Build <b>agents</b></p>"}}
+    j = to_job(item, "naukri")
+    assert (j.company, j.location, j.salary) == ("Synechron", "London, United Kingdom", "1-2 Lacs")
+    assert j.url.startswith("https://www.naukri.com/") and j.posted.startswith("2026-")
+    assert j.description == "Build agents"
+
+
+def test_handoff_picks_hr_with_links_and_caps_per_day(tmp_path):
+    from datetime import date
+    from jobagent import handoff
+    from jobagent.tracker import Tracker
+
+    class P:
+        def get(self, *a):
+            return {"enabled": True, "per_day": 2} if a[:2] == ("agent", "linkedin_handoff") else a[-1]
+    t = Tracker(tmp_path / "t.xlsx")
+    base = {"company": "Acme", "country": "India", "why": "TA lead", "stage": "found",
+            "next_action": "like posts", "next_action_date": "", "draft": "", "email": "", "found_on": ""}
+    t.rows["People"] = [
+        dict(base, key="a", name="A", role="hr", linkedin="https://in.linkedin.com/in/aaa/"),
+        dict(base, key="b", name="B", role="team-member", linkedin="https://www.linkedin.com/in/bbb"),
+        dict(base, key="c", name="C", role="recruiter", linkedin=""),
+        dict(base, key="d", name="D", role="recruiter", linkedin="https://www.linkedin.com/in/ddd?x=1"),
+        dict(base, key="e", name="E", role="hiring-manager", linkedin="https://www.linkedin.com/in/eee"),
+    ]
+    rows = handoff.pick(t, P(), date(2026, 12, 23))
+    assert [r["key"] for r in rows] == ["a", "d"]
+    assert rows[0]["linkedin"] == "https://www.linkedin.com/in/aaa" and rows[1]["linkedin"].endswith("/ddd")
+    handoff.mark(t, ["a", "d"], date(2026, 12, 23))
+    assert handoff.pick(t, P(), date(2026, 12, 23)) == []          # today's 2 are used up
+    assert [r["key"] for r in handoff.pick(t, P(), date(2026, 12, 24))] == ["e"]
+
+
+def test_take_back_turns_warm_and_cold_people_into_spread_out_invites(tmp_path):
+    from datetime import date
+    from jobagent import handoff
+    from jobagent.digest import daily_message
+    from jobagent.nurture import due_today
+    from jobagent.tracker import Tracker
+    t = Tracker(tmp_path / "t.xlsx")
+    base = {"company": "Acme", "country": "India", "why": "TA lead", "stage": "handed-over", "role": "recruiter",
+            "next_action": "", "next_action_date": "2026-12-01", "draft": "", "email": "", "found_on": ""}
+    t.rows["People"] = [dict(base, key=k, name=k.upper(), linkedin=f"https://www.linkedin.com/in/{k}")
+                        for k in "abc"]
+    items = [{"linkedin": f"https://in.linkedin.com/in/{k}/", "status": s, "note": f"Hi {k}"}
+             for k, s in zip("abc", ["warm", "cold", "warm"])]
+    got = handoff.take_back(t, items, date(2027, 1, 10), per_day=2)
+    assert [p["next_action_date"] for p in got] == ["2027-01-10", "2027-01-10", "2027-01-11"]
+    assert "cold" in got[1]["next_action"] and got[0]["draft"] == "Hi a"
+    assert handoff.take_back(t, items, date(2027, 1, 10)) == []          # never twice
+    due = due_today(t.rows["People"], date(2027, 1, 10))
+    assert len(due) == 2
+    got[0]["stage"] = "invited"
+    assert len(due_today(t.rows["People"], date(2027, 1, 11))) == 2      # sent one drops off
+    assert handoff.priority("hiring-manager", 0) == "top" and handoff.priority("recruiter", 4.0) == "standard"

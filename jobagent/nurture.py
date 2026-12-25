@@ -43,4 +43,4 @@ def due_today(people_rows: list[dict], today: date | None = None) -> list[dict]:
     today_s = (today or date.today()).isoformat()
     return [p for p in people_rows
             if p.get("next_action") and str(p.get("next_action_date", "")) <= today_s
-            and p.get("stage") not in ("replied", "closed")]
+            and p.get("stage") not in ("replied", "closed", "invited", "connected")]

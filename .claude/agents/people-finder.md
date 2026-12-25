@@ -27,6 +27,9 @@ For the best companies (and for shortlisted jobs at them), find 1-2 people: tale
 or the hiring manager for the role. Use career-ops `engine/career-ops/modes/contacto.md` as the method:
 public web search and, if connected, an Apify LinkedIn *profile search* actor. Never log in to LinkedIn.
 Only public, work-related info. No personal phone numbers.
+Every person needs a real public LinkedIn profile link (`https://www.linkedin.com/in/...`) seen in search
+results; skip anyone without one, never guess a link. Use role `hr`, `recruiter` or `hiring-manager` for people
+who hire (only these can be handed to a LinkedIn warm-up tool); `team-member` for everyone else.
 Write `data/<name>/inbox/people/people-<YYYYMMDD-HHMM>.json`:
 `[{"name", "company", "role": "hr|recruiter|hiring-manager|team-member", "linkedin", "email" (only if publicly listed for work),
   "country", "why": "one line: who they are + company news, e.g. 'Talent lead; Acme raised $40M in Nov'",
