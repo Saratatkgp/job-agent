@@ -1,3 +1,4 @@
 openpyxl>=3.1
 pyyaml>=6.0
 pytest>=8.0
+python-jobspy>=1.1   # optional: free Indeed / Naukri / Glassdoor / Bayt / SEEK search (agent.jobspy)

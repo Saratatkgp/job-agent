@@ -67,6 +67,7 @@ agent:
   people_per_day: 5
   digest_channel: "file"  # file / email / telegram
   run_time: "08:00"
+  job_email: ""            # the email you apply with; follow-up drafts are made there (needs its Gmail connector)
   linkedin_handoff:        # optional: hand HR people to your own LinkedIn warm-up tool
     enabled: false
     sheet_id: ""            # that tool's Google Sheet ID
@@ -76,6 +77,38 @@ agent:
     priority_column: false  # also write column M "priority" (top/standard)
     top_score: 4.3
     invites_per_day: 5
+    send_until: ""         # optional last day (YYYY-MM-DD) to hand over new people; hand-back keeps working
+  outreach:               # Job LinkedIn agent: warm up referral people + HR, then invite and ask (you send)
+    enabled: false
+    warm_days: 14           # invite after this many days even without touches (cold)
+    touches_to_warm: 2      # likes + comments you posted that make someone warm (and 7+ days)
+    likes_per_day: 0        # automatic likes via Publora's API (needs PUBLORA_API_KEY); 0 = off
+    max_likes_per_person: 2
+    comments_per_day: 3     # comment drafts you post yourself
+    watch_per_run: 10       # people whose recent public posts are read per run (Apify)
+    post_days: 14
+    invites_per_day: 5
+    asks_per_day: 3
+    sheet_id: ""            # Google Sheet for approvals / phone view (optional)
+    past_employers: []      # ex-colleagues there can refer you, no warm-up needed
+    alumni_of: []           # your colleges
+  freehire:               # free: jobs straight from company career pages (freehire.me, personal use, no key)
+    enabled: false
+    per_search: 20
+    max_titles: 3
+    days: 7                 # first seen in the last N days
+    categories: []          # e.g. ["ml_ai", "ai_engineering", "architecture", "solutions_engineering"]
+    seniority: []           # e.g. ["senior", "lead", "staff", "principal"]
+    skip_stale: true        # drop stale / ghost postings
+    skip_agencies: true     # drop staffing agencies (outstaff / agency)
+    where: []               # e.g. [{countries: "IN"}, {countries: "GB", visa_sponsorship: true}, {regions: "eu"}]
+  jobspy:                 # free: Indeed / Naukri / Glassdoor / Bayt / SEEK / LinkedIn (pip install python-jobspy)
+    enabled: false
+    per_search: 15
+    max_titles: 2
+    hours_old: 72
+    searches: []            # e.g. [{sites: ["indeed"], location: "Hyderabad", country: "india"},
+                            #       {sites: ["naukri"], location: "Hyderabad"}, {sites: ["bayt"], location: "Dubai, UAE"}]
   apify:                  # Naukri / LinkedIn / Indeed search (needs APIFY_TOKEN in .env)
     enabled: true
     per_search: 10        # jobs per search; ~$0.0004 each on Apify's free tier

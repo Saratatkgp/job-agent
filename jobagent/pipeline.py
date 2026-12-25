@@ -24,7 +24,7 @@ from .nurture import advance, due_today, next_step
 from .paths import Paths
 from .profile import Profile, load_profile
 from .scoring import is_blocked, quick_score
-from .sources import apify, careerops
+from .sources import apify, careerops, freehire, jobspy
 from .sources.inbox import read_inbox
 from .tracker import Tracker
 
@@ -47,6 +47,9 @@ class RunResult:
 
 
 # ---------------- Helper 1: Job Finder ----------------
+# Score flags from the Job Finder that mean "don't apply" whatever the score (Vaibhav video, 25 Dec):
+STOP_FLAGS = {"closed", "title-trap"}
+
 def helper1_find(paths: Paths, profile: Profile, tracker: Tracker, res: RunResult, scan: bool) -> None:
     jobs: list[Job] = []
     if scan:
@@ -54,9 +57,13 @@ def helper1_find(paths: Paths, profile: Profile, tracker: Tracker, res: RunResul
         res.messages.append(msg)
     jobs += careerops.new_jobs_from_history(paths)
     if scan:
-        found, msg = apify.search(paths, profile)
-        jobs += found
-        res.messages.append(msg)
+        for src in (apify, freehire, jobspy):
+            try:
+                found, msg = src.search(paths, profile)
+            except Exception as e:            # one broken source must not stop the run
+                found, msg = [], f"{src.__name__.rsplit('.', 1)[-1]}: failed ({e.__class__.__name__})"
+            jobs += found
+            res.messages.append(msg)
     jobs += [Job.from_dict(d) for d in read_inbox(paths, "jobs") if d.get("url") and d.get("title")]
     res.found = len(jobs)
 
@@ -82,8 +89,13 @@ def helper1_find(paths: Paths, profile: Profile, tracker: Tracker, res: RunResul
             auto_skipped = (row.get("status") == "skipped"
                             and (str(row.get("score_reason", "")).startswith("quick")
                                  or (old_score not in ("", None) and float(old_score) < profile.min_score)))
-            tracker.set_score(key, s["score"], s.get("reason", "ai score"))
-            if float(s["score"]) < profile.min_score:
+            flags = [str(f).strip().lower() for f in s.get("flags") or []]
+            if s.get("open") is False and "closed" not in flags:
+                flags.append("closed")
+            tracker.set_score(key, s["score"], s.get("reason", "ai score"), s.get("gap", ""), flags)
+            if set(flags) & STOP_FLAGS:          # closed, or the title fits but the work doesn't
+                tracker.set_status(key, "skipped", force=True)
+            elif float(s["score"]) < profile.min_score:
                 tracker.set_status(key, "skipped", force=True)
             elif auto_skipped:              # the quick check was wrong; the AI likes it
                 tracker.set_status(key, "new", force=True)
@@ -233,7 +245,9 @@ def run(profile_name: str, scan: bool = True, paths: Paths | None = None,
     remember_first_run(paths, today)
     write_work_lists(paths, profile, tracker, fetch)
 
-    msg = daily_message(tracker, profile_name, profile.full_name, profile.auto_submit, today)
+    from .outreach import comment_drafts
+    msg = daily_message(tracker, profile_name, profile.full_name, profile.auto_submit, today,
+                        comments=comment_drafts(paths, today))
     digest = paths.reports_daily / f"{today.isoformat()}.md"
     digest.write_text(msg, encoding="utf-8")
     res.digest_path, res.tracker_path = str(digest), str(paths.tracker)

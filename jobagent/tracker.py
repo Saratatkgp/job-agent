@@ -27,7 +27,7 @@ from .models import Company, Job, Person
 
 # Simple first: the columns you read are on the left; technical ones are hidden on the right.
 JOB_COLS = ["company", "title", "location", "score", "status", "status_date", "url", "score_reason",
-            "basket", "salary", "notes", "found_on", "posted", "source", "ats", "key"]
+            "gap", "basket", "salary", "notes", "found_on", "posted", "source", "ats", "key"]
 COMPANY_COLS = ["name", "key", "found_on", "kind", "country", "funding", "revenue", "size",
                 "why_fit", "website", "hiring_page"]
 PEOPLE_COLS = ["name", "role", "company", "next_action", "next_action_date", "linkedin", "draft",
@@ -53,7 +53,7 @@ HIDDEN_COLS = {"key", "source", "ats", "posted"}
 HIDDEN_SHEETS = {"Daily log"}
 HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 HEADER_FONT = Font(bold=True, color="FFFFFF")
-WIDTHS = {"title": 34, "company": 22, "url": 40, "score_reason": 40, "why": 40, "why_fit": 40,
+WIDTHS = {"title": 34, "company": 22, "url": 40, "score_reason": 40, "gap": 34, "why": 40, "why_fit": 40,
           "draft": 50, "notes": 30, "funding": 30, "linkedin": 36, "next_action": 30}
 
 
@@ -102,7 +102,7 @@ class Tracker:
                             if isinstance(c.value, str) and c.value.startswith("http"):
                                 c.hyperlink = c.value
                                 c.font = Font(color="0563C1", underline="single")
-                if col in ("draft", "why", "why_fit", "score_reason"):
+                if col in ("draft", "why", "why_fit", "score_reason", "gap"):
                     for cell in ws.iter_cols(min_col=i, max_col=i, min_row=2):
                         for c in cell:
                             c.alignment = Alignment(wrap_text=True, vertical="top")
@@ -221,11 +221,16 @@ class Tracker:
                 row[c] = incoming[c]
         return False
 
-    def set_score(self, key: str, score: float, reason: str) -> bool:
+    def set_score(self, key: str, score: float, reason: str, gap: str = "", flags: list | None = None) -> bool:
         row = self.job_index().get(key)
         if not row:
             return False
         row["score"], row["score_reason"] = round(float(score), 1), reason
+        if gap:
+            row["gap"] = gap
+        new = [f for f in (flags or []) if f and f not in str(row.get("notes", ""))]
+        if new:
+            row["notes"] = "; ".join(x for x in [str(row.get("notes") or "")] + new if x)
         return True
 
     def set_status(self, key: str, status: str, notes: str = "", force: bool = False) -> bool:

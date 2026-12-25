@@ -33,7 +33,8 @@ def settings(profile: Profile) -> dict:
             "tab": cfg.get("tab", "Job HRs"), "per_day": int(cfg.get("per_day", 5)),
             "priority_column": bool(cfg.get("priority_column", False)),
             "top_score": float(cfg.get("top_score", 4.3)),
-            "invites_per_day": int(cfg.get("invites_per_day", 5))}
+            "invites_per_day": int(cfg.get("invites_per_day", 5)),
+            "send_until": str(cfg.get("send_until", "") or "")}   # last day new people are handed over
 
 
 def clean_link(url: str) -> str:
@@ -58,6 +59,8 @@ def pick(tracker: Tracker, profile: Profile, today: date | None = None) -> list[
     """Today's people to hand over: right role, real LinkedIn link, not handed over yet."""
     today_s = (today or date.today()).isoformat()
     cfg = settings(profile)
+    if cfg["send_until"] and today_s > cfg["send_until"]:
+        return []                       # hand-over closed; take_back (hand-back) still works
     people = tracker.rows["People"]
     done_today = sum(1 for p in people if p.get("stage") == HANDED
                      and str(p.get("next_action_date", "")) == today_s)

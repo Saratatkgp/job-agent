@@ -10,6 +10,10 @@
   python -m jobagent handoff NAME [--done KEYS]   today's HR people for a LinkedIn warm-up tool (JSON);
                                              --done key1,key2 marks them handed over
   python -m jobagent handback NAME FILE       people handed back warm/cold ([{linkedin,status,note}]) become invites
+  python -m jobagent outreach NAME [--read] [--go]   Job LinkedIn agent: move warm people on, read recent posts
+                                             (--read, Apify), plan likes + comment drafts, like via Publora (--go);
+                                             prints what Claude must write (comments, notes, referral asks)
+  python -m jobagent outreach-apply NAME FILE store Claude's texts: [{kind: comment|comment-done|note|ask, linkedin, text, urn}]
 """
 
 from __future__ import annotations
@@ -150,6 +154,67 @@ def cmd_handoff(name: str, done: str | None) -> int:
     return 0
 
 
+def _tracker_free(p: Paths) -> bool:
+    try:
+        with open(p.tracker, "r+b"):
+            pass
+    except PermissionError:
+        print(f"The tracker is open in Excel. Close {p.tracker.name} and run again.")
+        return False
+    except FileNotFoundError:
+        pass
+    return True
+
+
+def cmd_outreach(name: str, read: bool, go: bool) -> int:
+    import json
+    from . import outreach as o
+    p = Paths(name)
+    cfg = o.settings(load_profile(name, p.profile_file))
+    if not cfg["enabled"]:
+        print(json.dumps({"enabled": False}))
+        return 0
+    if not _tracker_free(p):
+        return 1
+    tracker = Tracker(p.tracker)
+    moved = o.advance_people(p, tracker, cfg)
+    msgs = []
+    if read:
+        _, m = o.fetch_posts(p, o.watch_list(p, tracker, cfg), cfg["post_days"])
+        msgs.append(m)
+        tracker.save()               # posts read: people may move found -> warming next time
+    plan = o.plan(p, tracker, cfg)
+    liked = o.like(p, cfg, plan["likes"], go=go)
+    if any(x.get("ok") and not x.get("dry") for x in liked):
+        moved += o.advance_people(p, tracker, cfg)
+    tracker.save()
+    need = o.needs_text(tracker)
+    slim = lambda r: {k: r.get(k, "") for k in ("name", "role", "company", "linkedin", "why", "country")}
+    print(json.dumps({
+        "enabled": True, "sheet_id": cfg["sheet_id"], "messages": msgs, "moved_to_connect": moved,
+        "likes": liked,
+        "write_comments": [{k: c.get(k, "") for k in ("urn", "person", "name", "company", "track", "post_url", "text")}
+                           for c in plan["comments"]],
+        "write_notes": [dict(slim(r), track=o.track(r)) for r in need["notes"][: cfg["invites_per_day"] * 2]],
+        "write_asks": [dict(slim(r), track=o.track(r)) for r in need["asks"][: cfg["asks_per_day"]]],
+    }, ensure_ascii=False, indent=1))
+    return 0
+
+
+def cmd_outreach_apply(name: str, file: str) -> int:
+    import json
+    from . import outreach as o
+    p = Paths(name)
+    cfg = o.settings(load_profile(name, p.profile_file))
+    if not _tracker_free(p):
+        return 1
+    tracker = Tracker(p.tracker)
+    n = o.apply_texts(p, tracker, cfg, json.loads(open(file, encoding="utf-8").read()))
+    tracker.save()
+    print("Stored: " + ", ".join(f"{v} {k}" for k, v in n.items()))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -164,7 +229,14 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("learn"); s.add_argument("name"); s.add_argument("text")
     s = sub.add_parser("handoff"); s.add_argument("name"); s.add_argument("--done")
     s = sub.add_parser("handback"); s.add_argument("name"); s.add_argument("file")
+    s = sub.add_parser("outreach"); s.add_argument("name"); s.add_argument("--read", action="store_true")
+    s.add_argument("--go", action="store_true")
+    s = sub.add_parser("outreach-apply"); s.add_argument("name"); s.add_argument("file")
     a = ap.parse_args(argv)
+    if a.cmd == "outreach":
+        return cmd_outreach(a.name, a.read, a.go)
+    if a.cmd == "outreach-apply":
+        return cmd_outreach_apply(a.name, a.file)
     if a.cmd == "handoff":
         return cmd_handoff(a.name, a.done)
     if a.cmd == "handback":
