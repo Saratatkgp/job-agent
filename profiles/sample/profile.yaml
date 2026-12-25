@@ -43,6 +43,8 @@ story:
   achievements: ["Built a RAG assistant used by 4,000 staff", "Cut model serving cost 35%"]
   differentiator: "Ships production AI systems end to end, from data to deployment."
   pitchable_work: ["Invoice-processing agent", "Support-ticket triage agent"]
+  past_employers: ["ExampleSoft", "Globex"]   # for the referral track (agent.outreach)
+  alumni_of: ["Example Institute of Technology"]
   writing_style: "friendly"
   writing_sample: ""
   do_not_mention: []

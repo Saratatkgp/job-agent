@@ -3,12 +3,12 @@
 A free, open-source job-search agent that works for **any person and any job**: an AI architect,
 a fashion designer, a teacher. You fill in one profile. Every day it:
 
-1. **Finds** new jobs that match you (company career pages, Naukri, LinkedIn, Indeed, job-alert emails).
+1. **Finds** new jobs that match you (company career pages, Freehire, JobSpy: Indeed / Naukri / Glassdoor / Bayt, LinkedIn via Apify, job-alert emails).
 2. **Scores** each job out of 5 and keeps the best ~10.
 3. **Prepares** a tailored CV and cover letter for each one, checked by a second "reviewer" AI so nothing is made up.
 4. **Applies** on simple company pages (Greenhouse, Lever, Ashby) - or gives you the link to apply yourself.
-5. **Finds people**: good companies (recently funded, high revenue, product-based) and their HR / hiring managers,
-   with draft comments and messages for a short LinkedIn warm-up.
+5. **Finds people for referrals**: ex-colleagues, alumni, team members and HR at your best companies, with
+   comment drafts, connection notes and referral messages that you send (the Job LinkedIn agent).
 6. **Tracks everything** in an Excel sheet and writes a daily message plus a monthly report
    ("this month: 180 found, 42 applied, 3 interviews").
 
@@ -114,6 +114,7 @@ let your assistant email it to you (Claude Duet, ChatGPT tasks or Gemini can the
 
 ## See how it works
 
+Read **[PLAYBOOK.md](PLAYBOOK.md)**: every agent, every data source, and 12 scenarios with worked examples.
 Open `docs/engine-map.html` in a browser: a clickable map of the agents, the memory they share, and step-by-step user stories (laptop and cloud versions).
 
 ## Keeping AI cost low
